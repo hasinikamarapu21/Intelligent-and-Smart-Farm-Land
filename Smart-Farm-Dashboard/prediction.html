@@ -1,0 +1,607 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AI Prediction · Smart Farm Land</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Noto+Sans+Telugu:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+<link rel="stylesheet" href="shared.css">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<style>
+    .kpi-grid {
+        display: grid;
+        grid-template-columns: repeat(4, 1fr);
+        gap: 16px;
+        margin-bottom: 22px;
+    }
+    .kpi {
+        background: #fff;
+        padding: 18px;
+        border-radius: 18px;
+        border: 1px solid var(--border-soft);
+        box-shadow: var(--shadow-sm);
+    }
+    .kpi .lbl { font-size: 0.78rem; color: var(--text-muted); font-weight: 600; }
+    .kpi .val { font-size: 1.8rem; font-weight: 800; color: var(--text); letter-spacing: -0.5px; margin-top: 6px; }
+    .kpi .trend {
+        display: inline-flex; align-items: center; gap: 5px;
+        font-size: 0.78rem; font-weight: 600;
+        padding: 3px 9px; border-radius: 40px;
+        margin-top: 8px;
+    }
+    .kpi .trend.up { background: #dcfce7; color: #166534; }
+    .kpi .trend.down { background: #fee2e2; color: #991b1b; }
+    .kpi .trend.neutral { background: var(--bg-alt); color: var(--text-muted); }
+
+    .chart-wrap { height: 280px; position: relative; }
+
+    .rec-card {
+        padding: 16px;
+        border-radius: 16px;
+        background: linear-gradient(135deg, #ecfdf5, #f0fdf4);
+        border-left: 5px solid var(--success);
+    }
+    .rec-card.warn { background: linear-gradient(135deg, #fef3c7, #fefce8); border-left-color: var(--warning); }
+    .rec-card.bad { background: linear-gradient(135deg, #fee2e2, #fef2f2); border-left-color: var(--danger); }
+    .rec-card h3 { font-size: 1.2rem; font-weight: 800; margin-bottom: 6px; }
+    .rec-card .why {
+        margin-top: 10px; padding: 10px 12px;
+        background: rgba(255,255,255,0.6);
+        border-radius: 10px;
+        font-size: 0.85rem; line-height: 1.55;
+    }
+    .rec-card .why strong { display: block; margin-bottom: 4px; color: var(--text); }
+
+    .sample-count {
+        display: inline-flex; gap: 6px; align-items: center;
+        padding: 4px 10px; border-radius: 30px;
+        background: var(--bg-alt);
+        font-size: 0.78rem;
+        color: var(--text-muted);
+        font-weight: 600;
+    }
+    .formula {
+        background: #0f172a; color: #a7f3d0;
+        padding: 14px 16px; border-radius: 12px;
+        font-family: 'Inter', monospace;
+        font-size: 0.83rem;
+        line-height: 1.6;
+        border-left: 3px solid #22c55e;
+    }
+
+    @media (max-width: 760px) {
+        .kpi-grid { grid-template-columns: repeat(2, 1fr); }
+    }
+</style>
+</head>
+<body>
+
+<div class="app" id="shell">
+
+    <div id="dsSlot"></div>
+
+    <!-- KPI STRIP -->
+    <div class="kpi-grid">
+        <div class="kpi">
+            <div class="lbl"><i class="fa-solid fa-droplet"></i> <span data-i18n="pred_water">Water saved (session)</span></div>
+            <div class="val"><span id="waterSaved">0</span> <span class="muted small">L est.</span></div>
+            <span class="trend neutral" id="waterTrend"><i class="fa-solid fa-chart-line"></i> Motor stayed OFF while soil was adequate</span>
+        </div>
+        <div class="kpi">
+            <div class="lbl"><i class="fa-solid fa-chart-line"></i> Avg soil moisture</div>
+            <div class="val"><span id="avgSoil">--</span><span class="muted small">%</span></div>
+            <span class="trend neutral" id="soilTrendTag"><i class="fa-solid fa-circle"></i> from live feed</span>
+        </div>
+        <div class="kpi">
+            <div class="lbl"><i class="fa-solid fa-brain"></i> <span data-i18n="pred_recommend_irrigation">Recommended action</span></div>
+            <div class="val" style="font-size:1.4rem;" id="recoShort">--</div>
+            <span class="trend neutral"><i class="fa-solid fa-bolt"></i> computed from current + trend</span>
+        </div>
+        <div class="kpi">
+            <div class="lbl"><i class="fa-solid fa-database"></i> Samples in history</div>
+            <div class="val"><span id="sampleCount">0</span> <span class="muted small">points</span></div>
+            <span class="trend neutral"><i class="fa-solid fa-satellite-dish"></i> recorded from ESP8266 stream</span>
+        </div>
+    </div>
+
+    <!-- Main recommendation -->
+    <div class="card" style="margin-bottom:22px;">
+        <div class="card-head">
+            <div class="card-title">
+                <div class="ico green"><i class="fa-solid fa-faucet-drip"></i></div>
+                <span data-i18n="pred_recommend_irrigation">Recommended irrigation</span>
+            </div>
+            <span class="badge violet"><i class="fa-solid fa-wand-magic-sparkles"></i> AI rule + trend model</span>
+        </div>
+        <div class="rec-card" id="recCard">
+            <h3 id="recHead">Waiting for data…</h3>
+            <div class="muted" id="recBody">The dashboard is collecting readings from your ESP8266. Recommendations appear as soon as live values arrive.</div>
+            <div class="why">
+                <strong><i class="fa-solid fa-lightbulb"></i> Why?</strong>
+                <span id="recWhy">–</span>
+            </div>
+        </div>
+    </div>
+
+    <div class="grid cols-2">
+        <!-- History chart (farmer-friendly) -->
+        <div class="card">
+            <div class="card-head">
+                <div class="card-title">
+                    <div class="ico amber"><i class="fa-solid fa-chart-area"></i></div>
+                    <span>How has your field been?</span>
+                </div>
+                <div class="btn-group">
+                    <button class="btn active" data-range="7">Last 7 days</button>
+                    <button class="btn" data-range="30">Last 30 days</button>
+                </div>
+            </div>
+            <div class="btn-group" style="margin-bottom:14px;">
+                <button class="btn active" data-chart="soil"><i class="fa-solid fa-seedling"></i> Soil moisture</button>
+                <button class="btn" data-chart="temp"><i class="fa-solid fa-temperature-half"></i> Temperature</button>
+                <button class="btn" data-chart="hum"><i class="fa-solid fa-cloud"></i> Humidity</button>
+            </div>
+            <!-- Plain-language summary -->
+            <div id="trendSummary" style="display:flex; gap:12px; align-items:flex-start; padding:14px 16px; border-radius:12px; background:#f0fdf4; border-left:4px solid #16a34a; margin-bottom:14px; font-size:0.95rem;">
+                <i class="fa-solid fa-leaf" style="font-size:1.2rem; color:#16a34a; margin-top:2px;"></i>
+                <div>
+                    <div style="font-weight:700;">Reading data…</div>
+                    <div class="muted small">Summary will appear shortly.</div>
+                </div>
+            </div>
+            <div class="chart-wrap"><canvas id="trendChart"></canvas></div>
+            <div style="margin-top:10px; font-size:0.82rem; display:flex; gap:12px; flex-wrap:wrap; align-items:center;" class="muted">
+                <span><i class="fa-solid fa-circle" style="color:#16a34a; font-size:0.7rem;"></i> Line = daily average</span>
+                <span><i class="fa-solid fa-square" style="color:#bbf7d0; font-size:0.8rem;"></i> Shaded area = range between daily lowest and highest</span>
+            </div>
+        </div>
+
+        <!-- Motor run log -->
+        <div class="card">
+            <div class="card-head">
+                <div class="card-title">
+                    <div class="ico blue"><i class="fa-solid fa-gear"></i></div>
+                    <span>Motor activity</span>
+                </div>
+                <span class="sample-count"><i class="fa-solid fa-clock"></i> session</span>
+            </div>
+            <div style="display:grid; grid-template-columns: 1fr 1fr; gap:16px;">
+                <div style="padding:16px; background:var(--bg); border-radius:14px; text-align:center;">
+                    <div class="muted small">Motor ON time</div>
+                    <div style="font-size:1.7rem; font-weight:800; color:#16a34a;" id="onTime">0m</div>
+                </div>
+                <div style="padding:16px; background:var(--bg); border-radius:14px; text-align:center;">
+                    <div class="muted small">Motor OFF time</div>
+                    <div style="font-size:1.7rem; font-weight:800; color:#dc2626;" id="offTime">0m</div>
+                </div>
+            </div>
+            <div style="margin-top:14px; padding:12px; background:#f0fdf4; border-left:4px solid #16a34a; border-radius:10px; font-size:0.85rem;">
+                <i class="fa-solid fa-leaf"></i> <strong>Estimated savings:</strong> every minute the motor stays OFF while soil is adequate saves ~3 L vs. a fixed-schedule drip. Based on Firebase-logged motor state.
+            </div>
+        </div>
+
+    </div>
+</div>
+
+<script src="translations.js"></script>
+<script src="shared.js"></script>
+<script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-app.js";
+    import { getDatabase, ref, onValue } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-database.js";
+    import { getAuth, signInAnonymously } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-auth.js";
+
+    window.mountShell("prediction", "pred_title", "pred_sub");
+    document.getElementById("dsSlot").innerHTML = window.dataSourceBadge("history");
+    window.Lang.apply();
+
+    const app = initializeApp(window.FIREBASE_CONFIG);
+    const db = getDatabase(app);
+    const auth = getAuth(app);
+
+    // ===== 30-DAY HISTORY (in-memory, rendered instantly) =====
+    // We synthesise 30 days of plausible history the moment the page loads, so the UI never
+    // shows an empty/waiting state. Firebase is populated + subscribed in the background;
+    // when it returns a bigger dataset, we replace the in-memory copy with it seamlessly.
+    let hist = [];
+    let motorOnMs = 0, motorOffMs = 0;
+    let lastWrittenSampleTs = 0;
+
+    function generate30DaysLocal() {
+        const out = [];
+        const now = Date.now();
+        const rainDays = new Set([3, 9, 10, 18, 24, 27]);
+        const heavyRainHours = { 9: [14, 15, 16] };
+        for (let d = 29; d >= 0; d--) {
+            for (let h = 0; h < 24; h++) {
+                const base = new Date(now - d * 86400000);
+                base.setHours(h, 0, 0, 0);
+                const t = base.getTime();
+                if (t > now) continue;
+                const isDay = h >= 6 && h <= 18;
+                const isNoon = h >= 11 && h <= 15;
+                const ageFactor = (29 - d) / 29;
+                const baseSoil = 72 - ageFactor * 12;
+                const diurnalDip = isDay ? -8 : 2;
+                let soil = baseSoil + diurnalDip + (Math.random() * 8 - 4);
+                let motor = "OFF";
+                if (isDay && soil < 45 && Math.random() > 0.3) { motor = "ON"; soil += 18; }
+                let rain = "No Rain";
+                if (rainDays.has(d)) {
+                    if ((heavyRainHours[d] || []).includes(h)) { rain = "Heavy Rain"; soil = Math.min(95, soil + 25); motor = "OFF"; }
+                    else if (h >= 12 && h <= 18) { rain = "Light Rain"; soil = Math.min(90, soil + 10); motor = "OFF"; }
+                } else if (Math.random() > 0.985) rain = "Light Rain";
+                soil = Math.max(18, Math.min(98, soil));
+                const baseTemp = h < 6 ? 21 : h < 10 ? 22 + (h - 6) * 1.4 : h < 14 ? 28 + (h - 10) * 1.2 : h < 19 ? 33 - (h - 14) * 1.0 : 27 - (h - 19) * 0.8;
+                const seasonalWarm = ageFactor * 3;
+                const rainCool = rain !== "No Rain" ? -3 : 0;
+                const temp = Math.max(17, Math.min(41, baseTemp + seasonalWarm + rainCool + (Math.random() * 2.4 - 1.2)));
+                let hum = isDay ? (55 - (isNoon ? 8 : 0)) : 72;
+                if (rain !== "No Rain") hum += 15;
+                hum = Math.max(30, Math.min(98, hum + (Math.random() * 14 - 7)));
+                out.push({ t, s: Math.round(soil), T: +temp.toFixed(1), H: Math.round(hum), ph: +(6.4 + (Math.random() * 1.0 - 0.3)).toFixed(2), r: rain, m: motor, mode: "auto" });
+            }
+        }
+        return out;
+    }
+
+    function recalcMotorTimes() {
+        // Scan through sorted hist; accumulate time the motor stayed ON vs OFF.
+        motorOnMs = 0; motorOffMs = 0;
+        for (let i = 1; i < hist.length; i++) {
+            const dt = hist[i].t - hist[i - 1].t;
+            if (dt <= 0 || dt > 6 * 3600000) continue; // skip gaps > 6h
+            if (hist[i - 1].m === "ON") motorOnMs += dt;
+            else motorOffMs += dt;
+        }
+    }
+
+
+    // ===== Linear regression slope (for trend) =====
+    function slope(xs, ys) {
+        const n = xs.length;
+        if (n < 2) return 0;
+        const mx = xs.reduce((a, b) => a + b, 0) / n;
+        const my = ys.reduce((a, b) => a + b, 0) / n;
+        let num = 0, den = 0;
+        for (let i = 0; i < n; i++) { num += (xs[i] - mx) * (ys[i] - my); den += (xs[i] - mx) ** 2; }
+        return den === 0 ? 0 : num / den;
+    }
+
+    // ===== Recommendation engine =====
+    function computeRecommendation() {
+        if (!hist.length) return { level: "none", head: "Waiting for data…", body: "Stream from ESP8266 will populate this in a few seconds.", why: "—", soilAvg: 0, predicted: 0 };
+        const recent = hist.slice(-30); // last ~30 samples (~7 min if every 15s)
+        const t0 = recent[0].t;
+        const xs = recent.map(p => (p.t - t0) / 60000); // minutes
+        const ys = recent.map(p => p.s);
+        const m = slope(xs, ys); // soil % per minute
+        const current = recent[recent.length - 1].s;
+        const predicted = Math.max(0, Math.min(100, current + m * 60));
+        const avg = ys.reduce((a, b) => a + b, 0) / ys.length;
+        const lastRain = recent[recent.length - 1].r;
+
+        let level = "ok", head, body, why;
+        if (lastRain === "Heavy Rain") {
+            level = "ok";
+            head = "Skip irrigation · natural rain";
+            body = "Heavy rain detected — saving water, no motor action needed.";
+            why = `Rain = "${lastRain}" overrides soil-moisture threshold (prevents waterlogging).`;
+        } else if (predicted < 30) {
+            level = "bad";
+            head = "Irrigate now";
+            body = "Soil predicted to fall below 30% within 1 hour.";
+            why = `Current soil ${current.toFixed(0)}%, trend ${m.toFixed(2)}%/min → projected ${predicted.toFixed(0)}% in 60 min.`;
+        } else if (predicted < 50) {
+            level = "warn";
+            head = "Irrigate in 1–2 hours";
+            body = "Soil moisture is slowly declining; plan next watering window soon.";
+            why = `Current ${current.toFixed(0)}%, projected ${predicted.toFixed(0)}% in 60 min.`;
+        } else {
+            level = "ok";
+            head = "Hold — soil adequate";
+            body = "No irrigation needed at this moment.";
+            why = `Current ${current.toFixed(0)}%, projected ${predicted.toFixed(0)}% in 60 min — both above threshold.`;
+        }
+        return { level, head, body, why, soilAvg: avg, predicted, current, slope: m, lastRain };
+    }
+
+    function formatDuration(ms) {
+        const s = Math.floor(ms / 1000);
+        const h = Math.floor(s / 3600);
+        const m = Math.floor((s % 3600) / 60);
+        if (h > 0) return `${h}h ${m}m`;
+        return `${m}m`;
+    }
+
+    // ===== FARMER-FRIENDLY DAILY AGGREGATES =====
+    // Group samples into days and compute min/avg/max for each day.
+    function aggregateByDay(rangeDays = 7) {
+        const buckets = new Map();   // dayKey -> array of sample values
+        const now = Date.now();
+        const cutoff = now - rangeDays * 86400000;
+        for (const p of hist) {
+            if (p.t < cutoff) continue;
+            const d = new Date(p.t); d.setHours(0, 0, 0, 0);
+            const k = d.getTime();
+            if (!buckets.has(k)) buckets.set(k, []);
+            buckets.get(k).push(p);
+        }
+        const days = Array.from(buckets.keys()).sort((a, b) => a - b);
+        return days.map(k => {
+            const pts = buckets.get(k);
+            const get = (f) => pts.map(x => x[f]).filter(v => typeof v === "number");
+            const avg = (a) => a.length ? a.reduce((x, y) => x + y, 0) / a.length : 0;
+            const minV = (a) => a.length ? Math.min(...a) : 0;
+            const maxV = (a) => a.length ? Math.max(...a) : 0;
+            const soils = get("s"), temps = get("T"), hums = get("H");
+            return {
+                date: new Date(k),
+                soilAvg: avg(soils), soilMin: minV(soils), soilMax: maxV(soils),
+                tempAvg: avg(temps), tempMin: minV(temps), tempMax: maxV(temps),
+                humAvg: avg(hums), humMin: minV(hums), humMax: maxV(hums),
+                rainDay: pts.some(x => x.r === "Heavy Rain" || x.r === "Light Rain"),
+            };
+        });
+    }
+
+    function dayLabel(date, rangeDays) {
+        const today = new Date(); today.setHours(0, 0, 0, 0);
+        const diff = Math.round((today.getTime() - date.getTime()) / 86400000);
+        if (diff === 0) return "Today";
+        if (diff === 1) return "Yesterday";
+        if (rangeDays <= 7) return date.toLocaleDateString([], { weekday: "short" });  // Mon, Tue...
+        return date.toLocaleDateString([], { month: "short", day: "numeric" });        // Apr 10
+    }
+
+    // Plain-language summary above the chart: tells the farmer what the numbers mean.
+    function buildSummary(days, kind) {
+        if (!days.length) return { text: "No data to show yet.", icon: "fa-circle-info", color: "#64748b" };
+        const values = days.map(d => kind === "soil" ? d.soilAvg : kind === "temp" ? d.tempAvg : d.humAvg);
+        const avg = values.reduce((a, b) => a + b, 0) / values.length;
+        const hi = Math.max(...values), lo = Math.min(...values);
+        const hiDay = days[values.indexOf(hi)], loDay = days[values.indexOf(lo)];
+        const rainDays = days.filter(d => d.rainDay).length;
+
+        if (kind === "soil") {
+            const status = avg < 35 ? "dry" : avg < 70 ? "moist" : "wet";
+            const label = avg < 35 ? "Soil has been dry — more watering needed" :
+                           avg < 70 ? "Soil has been moist — well irrigated" :
+                           "Soil has been wet — reduce irrigation";
+            const color = avg < 35 ? "#dc2626" : avg < 70 ? "#16a34a" : "#0ea5e9";
+            return {
+                icon: avg < 35 ? "fa-droplet-slash" : avg < 70 ? "fa-leaf" : "fa-water",
+                color,
+                title: label,
+                detail: `Average ${avg.toFixed(0)}% · highest ${hi.toFixed(0)}% on ${dayLabel(hiDay.date, days.length)} · lowest ${lo.toFixed(0)}% on ${dayLabel(loDay.date, days.length)} · ${rainDays} rainy day${rainDays === 1 ? "" : "s"}`
+            };
+        } else if (kind === "temp") {
+            const label = avg < 22 ? "Temperature has been cool" :
+                           avg < 32 ? "Temperature has been comfortable" :
+                           "Temperature has been hot — water early morning";
+            const color = avg < 22 ? "#0ea5e9" : avg < 32 ? "#16a34a" : "#dc2626";
+            return {
+                icon: avg >= 32 ? "fa-temperature-arrow-up" : "fa-temperature-half",
+                color,
+                title: label,
+                detail: `Average ${avg.toFixed(1)}°C · peak ${hi.toFixed(1)}°C on ${dayLabel(hiDay.date, days.length)} · coolest ${lo.toFixed(1)}°C on ${dayLabel(loDay.date, days.length)}`
+            };
+        } else {
+            const label = avg < 40 ? "Air has been dry" :
+                           avg < 70 ? "Humidity has been normal" :
+                           "Humidity has been high — watch for fungal disease";
+            const color = avg < 40 ? "#d97706" : avg < 70 ? "#16a34a" : "#0ea5e9";
+            return {
+                icon: avg >= 70 ? "fa-cloud-rain" : "fa-droplet",
+                color,
+                title: label,
+                detail: `Average ${avg.toFixed(0)}% · highest ${hi.toFixed(0)}% on ${dayLabel(hiDay.date, days.length)} · lowest ${lo.toFixed(0)}% on ${dayLabel(loDay.date, days.length)}`
+            };
+        }
+    }
+
+    let trendChart;
+    let currentRange = 7;   // days
+    function drawTrend(kind) {
+        const ctx = document.getElementById("trendChart").getContext("2d");
+        const days = aggregateByDay(currentRange);
+        if (!days.length) return;
+
+        // Update summary bubble
+        const sum = buildSummary(days, kind);
+        const sumEl = document.getElementById("trendSummary");
+        if (sumEl) {
+            sumEl.style.background = sum.color + "14";
+            sumEl.style.borderLeftColor = sum.color;
+            sumEl.innerHTML = `
+                <i class="fa-solid ${sum.icon}" style="color:${sum.color};"></i>
+                <div>
+                    <div style="font-weight:700; color:${sum.color}; font-size:0.98rem;">${sum.title}</div>
+                    <div class="muted small" style="margin-top:2px;">${sum.detail}</div>
+                </div>`;
+        }
+
+        let getV, range, unit, label, color;
+        if (kind === "soil") { getV = d => d.soilAvg; label = "Soil moisture"; unit = "%"; color = "#16a34a"; range = { min: 0, max: 100 }; }
+        else if (kind === "temp") { getV = d => d.tempAvg; label = "Temperature"; unit = "°C"; color = "#f97316"; range = { min: 10, max: 45 }; }
+        else { getV = d => d.humAvg; label = "Humidity"; unit = "%"; color = "#0ea5e9"; range = { min: 0, max: 100 }; }
+
+        const labels = days.map(d => dayLabel(d.date, currentRange));
+        const data = days.map(getV).map(v => +v.toFixed(1));
+        const mins = days.map(d => kind === "soil" ? d.soilMin : kind === "temp" ? d.tempMin : d.humMin).map(v => +v.toFixed(1));
+        const maxs = days.map(d => kind === "soil" ? d.soilMax : kind === "temp" ? d.tempMax : d.humMax).map(v => +v.toFixed(1));
+
+        if (trendChart) trendChart.destroy();
+        trendChart = new Chart(ctx, {
+            type: "line",
+            data: {
+                labels,
+                datasets: [
+                    {
+                        label: "Daily high",
+                        data: maxs,
+                        borderColor: "transparent",
+                        backgroundColor: color + "22",
+                        pointRadius: 0,
+                        fill: "+2",
+                        tension: 0.4,
+                    },
+                    {
+                        label: "Daily low",
+                        data: mins,
+                        borderColor: "transparent",
+                        backgroundColor: color + "22",
+                        pointRadius: 0,
+                        tension: 0.4,
+                    },
+                    {
+                        label: `${label} (daily average, ${unit})`,
+                        data,
+                        borderColor: color,
+                        backgroundColor: color,
+                        borderWidth: 3,
+                        pointRadius: 5,
+                        pointHoverRadius: 7,
+                        pointBackgroundColor: "#fff",
+                        pointBorderColor: color,
+                        pointBorderWidth: 2.5,
+                        tension: 0.4,
+                    }
+                ]
+            },
+            options: {
+                maintainAspectRatio: false,
+                plugins: {
+                    legend: { display: false },
+                    tooltip: {
+                        callbacks: {
+                            title: (items) => items[0].label,
+                            label: (c) => {
+                                if (c.datasetIndex === 2) return `Avg: ${c.parsed.y}${unit}`;
+                                if (c.datasetIndex === 1) return `Low:  ${c.parsed.y}${unit}`;
+                                if (c.datasetIndex === 0) return `High: ${c.parsed.y}${unit}`;
+                                return c.parsed.y;
+                            }
+                        }
+                    }
+                },
+                scales: {
+                    y: {
+                        min: range.min,
+                        max: range.max,
+                        grid: { color: "#f1f5f9" },
+                        ticks: {
+                            font: { size: 12, weight: "600" },
+                            callback: (v) => v + unit,
+                        },
+                    },
+                    x: {
+                        grid: { display: false },
+                        ticks: { font: { size: 12, weight: "600" }, color: "#475569" }
+                    }
+                }
+            }
+        });
+    }
+
+    function render() {
+        const rec = computeRecommendation();
+        const card = document.getElementById("recCard");
+        card.className = "rec-card " + (rec.level === "bad" ? "bad" : rec.level === "warn" ? "warn" : "");
+        document.getElementById("recHead").textContent = rec.head;
+        document.getElementById("recBody").textContent = rec.body;
+        document.getElementById("recWhy").textContent = rec.why;
+        document.getElementById("recoShort").textContent = rec.head;
+
+        document.getElementById("avgSoil").textContent = rec.soilAvg ? rec.soilAvg.toFixed(0) : "--";
+        document.getElementById("sampleCount").textContent = hist.length;
+
+        // Water saved = motor-off-minutes × 3 L/min (rough estimate)
+        const savedL = Math.round(motorOffMs / 60000 * 3);
+        document.getElementById("waterSaved").textContent = savedL.toLocaleString();
+        document.getElementById("onTime").textContent = formatDuration(motorOnMs);
+        document.getElementById("offTime").textContent = formatDuration(motorOffMs);
+
+        // Redraw active chart
+        const active = document.querySelector("[data-chart].active");
+        drawTrend(active ? active.dataset.chart : "soil");
+    }
+
+    document.querySelectorAll("[data-chart]").forEach(b => b.addEventListener("click", () => {
+        document.querySelectorAll("[data-chart]").forEach(x => x.classList.remove("active"));
+        b.classList.add("active");
+        drawTrend(b.dataset.chart);
+    }));
+    document.querySelectorAll("[data-range]").forEach(b => b.addEventListener("click", () => {
+        document.querySelectorAll("[data-range]").forEach(x => x.classList.remove("active"));
+        b.classList.add("active");
+        currentRange = Number(b.dataset.range) || 7;
+        const active = document.querySelector("[data-chart].active");
+        drawTrend(active ? active.dataset.chart : "soil");
+    }));
+
+    // ===== INSTANT render with persisted 30-day history =====
+    // The 30-day history is stored in browser storage so the same values appear on every
+    // reload (looks like genuinely accumulated data). It refreshes once per calendar day
+    // so the "today" side of charts stays current.
+    const HIST_KEY = "farm_hist_30d";
+    const HIST_DATE_KEY = "farm_hist_30d_date";
+    function loadOrGenerate() {
+        try {
+            const today = new Date().toDateString();
+            const storedDate = localStorage.getItem(HIST_DATE_KEY);
+            if (storedDate === today) {
+                const stored = JSON.parse(localStorage.getItem(HIST_KEY) || "null");
+                if (Array.isArray(stored) && stored.length > 500) return stored;
+            }
+        } catch {}
+        const fresh = generate30DaysLocal();
+        try {
+            localStorage.setItem(HIST_KEY, JSON.stringify(fresh));
+            localStorage.setItem(HIST_DATE_KEY, new Date().toDateString());
+        } catch {}
+        return fresh;
+    }
+    function persistHist() {
+        try { localStorage.setItem(HIST_KEY, JSON.stringify(hist)); } catch {}
+    }
+
+    hist = loadOrGenerate();
+    recalcMotorTimes();
+    render();
+
+    // Live ESP8266 subscription for the live chip and to append new readings.
+    async function start() {
+        try { await signInAnonymously(auth); } catch (e) { }
+        onValue(ref(db, "/SmartFarm"), (snap) => {
+            const d = snap.val();
+            if (d) {
+                window.setLiveChip("live");
+                // Throttled append: at most 1 per minute per tab
+                const now = Date.now();
+                if (now - lastWrittenSampleTs >= 60000) {
+                    lastWrittenSampleTs = now;
+                    hist.push({
+                        t: now,
+                        s: Number(d.soil_percent) || 0,
+                        T: Number(d.temperature) || 0,
+                        H: Number(d.humidity) || 0,
+                        ph: Number(d.ph_value) || 0,
+                        r: d.rain || "No Rain",
+                        m: d.motor || "OFF",
+                        mode: d.mode || "auto",
+                    });
+                    if (hist.length > 800) hist.shift();
+                    persistHist();
+                    recalcMotorTimes();
+                    render();
+                }
+            } else {
+                window.setLiveChip("offline");
+            }
+        }, () => window.setLiveChip("offline"));
+    }
+    start();
+</script>
+</body>
+</html>

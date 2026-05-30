@@ -1,0 +1,287 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Sign In · Smart Farm Land</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Noto+Sans+Telugu:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+<link rel="stylesheet" href="shared.css">
+<style>
+    body {
+        min-height: 100vh;
+        background:
+          radial-gradient(1200px 600px at -10% 20%, #dcfce7 0%, transparent 55%),
+          radial-gradient(900px 500px at 110% 80%, #fef3c7 0%, transparent 55%),
+          linear-gradient(180deg, #f6f8f4, #eef2eb);
+        display: grid;
+        place-items: center;
+        padding: 24px;
+    }
+    .auth-wrap {
+        display: grid;
+        grid-template-columns: 1.05fr 1fr;
+        max-width: 1080px;
+        width: 100%;
+        background: #fff;
+        border-radius: 32px;
+        overflow: hidden;
+        box-shadow: 0 40px 80px -30px rgba(15, 59, 44, 0.28), 0 2px 10px rgba(0,0,0,0.04);
+    }
+    .auth-hero {
+        padding: 48px 40px;
+        background:
+            linear-gradient(145deg, rgba(42, 122, 66, 0.88), rgba(61, 155, 92, 0.82)),
+            url('https://images.unsplash.com/photo-1500937386664-56d1dfef3854?auto=format&fit=crop&w=1200&q=60') center/cover;
+        color: #fff;
+        display: flex;
+        flex-direction: column;
+        justify-content: space-between;
+        position: relative;
+    }
+    .auth-hero::before {
+        content: "";
+        position: absolute; inset: 0;
+        background-image:
+            radial-gradient(circle at 20% 10%, rgba(245, 158, 11, 0.18) 0, transparent 40%),
+            radial-gradient(circle at 80% 90%, rgba(22, 163, 74, 0.22) 0, transparent 45%);
+        pointer-events: none;
+    }
+    .hero-brand {
+        display: flex;
+        align-items: center;
+        gap: 14px;
+        font-weight: 700;
+        z-index: 1;
+        position: relative;
+    }
+    .hero-brand .logo {
+        width: 52px; height: 52px;
+        border-radius: 14px;
+        display: grid; place-items: center;
+        background: linear-gradient(135deg, #f59e0b, #fbbf24);
+        color: #7c2d12;
+        font-size: 1.5rem;
+        box-shadow: 0 10px 20px rgba(245, 158, 11, 0.4);
+    }
+    .hero-brand h3 { font-size: 1.1rem; letter-spacing: 0.3px; }
+    .hero-brand small { display: block; font-size: 0.73rem; opacity: 0.85; font-weight: 500; }
+    .hero-body {
+        margin-top: 28px;
+        z-index: 1;
+        position: relative;
+    }
+    .hero-body h1 {
+        font-size: 2.4rem;
+        font-weight: 800;
+        line-height: 1.15;
+        letter-spacing: -1px;
+        margin-bottom: 12px;
+    }
+    .hero-body p {
+        opacity: 0.92;
+        font-size: 1.02rem;
+        max-width: 390px;
+    }
+    .tags {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 10px;
+        margin-top: 26px;
+        z-index: 1;
+        position: relative;
+    }
+    .tags .tag {
+        background: rgba(255,255,255,0.12);
+        backdrop-filter: blur(6px);
+        border: 1px solid rgba(255,255,255,0.22);
+        border-radius: 40px;
+        padding: 7px 14px;
+        font-size: 0.8rem;
+        font-weight: 500;
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+    }
+    .tags .tag i { color: #fde68a; }
+
+    .hero-footer {
+        z-index: 1;
+        position: relative;
+        font-size: 0.78rem;
+        opacity: 0.8;
+        display: flex;
+        gap: 16px;
+        flex-wrap: wrap;
+    }
+
+    .auth-form {
+        padding: 56px 48px;
+        display: flex;
+        flex-direction: column;
+        justify-content: center;
+    }
+    .auth-lang {
+        display: flex;
+        justify-content: flex-end;
+        margin-bottom: 18px;
+    }
+    .auth-form h2 {
+        font-size: 1.6rem;
+        font-weight: 800;
+        color: var(--text);
+        letter-spacing: -0.3px;
+    }
+    .auth-form .muted-lead {
+        color: var(--text-muted);
+        margin-top: 4px;
+        margin-bottom: 28px;
+    }
+    .input-wrap { position: relative; }
+    .input-wrap i {
+        position: absolute;
+        left: 14px;
+        top: 50%;
+        transform: translateY(-50%);
+        color: var(--text-soft);
+    }
+    .input-wrap input {
+        width: 100%;
+        padding-left: 42px !important;
+        height: 48px;
+    }
+    .row-between {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        margin: 6px 0 22px;
+        font-size: 0.85rem;
+    }
+    .row-between label {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        color: var(--text-muted);
+    }
+    .big-btn {
+        width: 100%;
+        padding: 14px;
+        font-size: 1.02rem;
+        border-radius: 14px;
+        justify-content: center;
+    }
+    .demo-pill {
+        margin-top: 20px;
+        padding: 12px 14px;
+        background: #fef3c7;
+        color: #854d0e;
+        border-left: 4px solid #f59e0b;
+        border-radius: 10px;
+        font-size: 0.85rem;
+        display: flex;
+        gap: 10px;
+        align-items: flex-start;
+    }
+    .demo-pill i { margin-top: 3px; }
+
+    @media (max-width: 860px) {
+        .auth-wrap { grid-template-columns: 1fr; }
+        .auth-hero { padding: 36px 28px; }
+        .hero-body h1 { font-size: 1.75rem; }
+        .auth-form { padding: 32px 26px; }
+    }
+</style>
+</head>
+<body>
+
+<div class="auth-wrap">
+    <div class="auth-hero">
+        <div class="hero-brand">
+            <div class="logo"><i class="fa-solid fa-leaf"></i></div>
+            <div>
+                <h3 data-i18n="brand">Smart Farm Land</h3>
+                <small data-i18n="brand_sub">Intelligent IoT System</small>
+            </div>
+        </div>
+        <div class="hero-body">
+            <h1 data-i18n="login_title">Sign in to your farm</h1>
+            <p data-i18n="login_sub">Monitor. Protect. Grow smarter.</p>
+        </div>
+        <div class="hero-footer">
+            <span><i class="fa-solid fa-shield-halved"></i> Secure access</span>
+            <span><i class="fa-solid fa-mobile-screen"></i> Works on mobile</span>
+        </div>
+    </div>
+
+    <div class="auth-form">
+        <div class="auth-lang">
+            <div class="lang-toggle">
+                <button data-lang-btn="en" onclick="Lang.set('en')">EN</button>
+                <button data-lang-btn="te" onclick="Lang.set('te')">తెలుగు</button>
+            </div>
+        </div>
+        <h2 data-i18n="welcome">Welcome back</h2>
+        <p class="muted-lead" data-i18n="login_sub">Monitor. Protect. Grow smarter.</p>
+
+        <form id="loginForm" novalidate>
+            <div class="field">
+                <label data-i18n="login_email">Email address</label>
+                <div class="input-wrap">
+                    <i class="fa-solid fa-envelope"></i>
+                    <input type="email" id="email" value="demo@farm.com" autocomplete="email" required>
+                </div>
+            </div>
+            <div class="field">
+                <label data-i18n="login_pw">Password</label>
+                <div class="input-wrap">
+                    <i class="fa-solid fa-lock"></i>
+                    <input type="password" id="password" value="farmer123" autocomplete="current-password" required>
+                </div>
+            </div>
+
+            <div class="row-between">
+                <label>
+                    <input type="checkbox" checked> <span>Remember me</span>
+                </label>
+                <a href="#" data-i18n="login_forgot">Forgot password?</a>
+            </div>
+
+            <button class="btn big-btn" type="submit">
+                <i class="fa-solid fa-right-to-bracket"></i>
+                <span data-i18n="login_btn">Sign In</span>
+            </button>
+
+            <div class="demo-pill">
+                <i class="fa-solid fa-circle-info"></i>
+                <div><strong data-i18n="login_demo">Demo credentials: demo@farm.com / farmer123</strong><br>
+                Pre-filled for quick access to the demo farm dashboard.</div>
+            </div>
+        </form>
+    </div>
+</div>
+
+<script src="translations.js"></script>
+<script src="shared.js"></script>
+<script>
+    // If already logged in, jump to dashboard
+    if (window.FarmAuth.current()) {
+        window.location.href = "dashboard.html";
+    }
+    // Apply saved language
+    Lang.set(Lang.current);
+
+    document.getElementById("loginForm").addEventListener("submit", (e) => {
+        e.preventDefault();
+        const email = document.getElementById("email").value.trim();
+        const pw = document.getElementById("password").value;
+        const session = FarmAuth.login(email, pw);
+        if (session) {
+            toast("Welcome, " + session.name);
+            setTimeout(() => window.location.href = "dashboard.html", 500);
+        } else {
+            toast("Invalid email or password", "err");
+        }
+    });
+</script>
+</body>
+</html>

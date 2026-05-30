@@ -1,0 +1,586 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Alerts · Smart Farm Land</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Noto+Sans+Telugu:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+<link rel="stylesheet" href="shared.css">
+<style>
+    .tg-card {
+        padding: 20px;
+        background: linear-gradient(135deg, #eff9ff, #dbf4ff);
+        border: 2px solid #229ED9;
+        border-radius: 18px;
+        display: grid;
+        grid-template-columns: auto 1fr auto;
+        gap: 16px;
+        align-items: flex-start;
+    }
+    .tg-card .ch-icon {
+        width: 54px; height: 54px;
+        border-radius: 14px;
+        display: grid; place-items: center;
+        font-size: 1.7rem;
+        color: #fff;
+        background: #229ED9;
+        box-shadow: 0 8px 18px rgba(34, 158, 217, 0.35);
+    }
+    .tg-card h4 {
+        font-size: 1.15rem; font-weight: 700; color: var(--text);
+        display: flex; gap: 10px; align-items: center;
+    }
+    .tg-card .bot-handle {
+        display: inline-flex; align-items: center; gap: 6px;
+        font-family: monospace; font-size: 0.88rem;
+        background: #e0f2fe; color: #075985;
+        padding: 3px 10px; border-radius: 20px;
+        margin-top: 6px;
+    }
+    .token-pill {
+        display: inline-flex; align-items: center; gap: 6px;
+        background: #dcfce7; color: #166534;
+        padding: 3px 10px; border-radius: 20px;
+        font-family: monospace; font-size: 0.78rem;
+        margin-top: 6px;
+        margin-left: 6px;
+    }
+
+    .type-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+        gap: 12px;
+    }
+    .type-row {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        padding: 12px 14px;
+        background: var(--bg);
+        border-radius: 12px;
+        border: 1px solid var(--border-soft);
+    }
+    .type-row .ic {
+        width: 36px; height: 36px; border-radius: 10px;
+        display: grid; place-items: center;
+        flex-shrink: 0;
+    }
+    .type-row .ic.red { background: #fee2e2; color: #991b1b; }
+    .type-row .ic.amb { background: #fef3c7; color: #92400e; }
+    .type-row .ic.blu { background: #dbeafe; color: #1e40af; }
+    .type-row .ic.vio { background: #ede9fe; color: #5b21b6; }
+    .type-row .label { flex: 1; font-weight: 600; font-size: 0.88rem; }
+
+    .history { display: flex; flex-direction: column; gap: 10px; }
+    .his-item {
+        display: flex; gap: 14px;
+        padding: 12px 14px;
+        border-radius: 14px;
+        border-left: 4px solid var(--border);
+        background: #fff;
+        border: 1px solid var(--border-soft);
+    }
+    .his-item.sev-high { border-left-color: var(--danger); }
+    .his-item.sev-med { border-left-color: var(--warning); }
+    .his-item.sev-low { border-left-color: var(--info); }
+    .his-item .icn {
+        width: 36px; height: 36px; border-radius: 10px;
+        display: grid; place-items: center;
+        flex-shrink: 0;
+    }
+    .his-item .icn.red { background: #fee2e2; color: #991b1b; }
+    .his-item .icn.amb { background: #fef3c7; color: #92400e; }
+    .his-item .icn.blu { background: #dbeafe; color: #1e40af; }
+    .his-item .icn.grn { background: #dcfce7; color: #166534; }
+    .his-item .tit { font-weight: 700; color: var(--text); font-size: 0.92rem; }
+    .his-item .desc { font-size: 0.82rem; color: var(--text-muted); margin-top: 2px; }
+    .his-item .time { font-size: 0.72rem; color: var(--text-soft); margin-top: 4px; }
+
+    .delivery-chip {
+        display: inline-flex; align-items: center; gap: 5px;
+        padding: 3px 8px; border-radius: 20px;
+        font-size: 0.72rem; font-weight: 600;
+        margin-top: 6px;
+    }
+    .delivery-chip.sent { background: #dcfce7; color: #166534; }
+    .delivery-chip.failed { background: #fee2e2; color: #991b1b; }
+    .delivery-chip.queued { background: #fef3c7; color: #854d0e; }
+
+    .setup-box {
+        padding: 14px 16px;
+        background: #f0f9ff;
+        border: 1px solid #bae6fd;
+        border-radius: 12px;
+        font-size: 0.85rem;
+        line-height: 1.65;
+    }
+    .setup-box ol { margin: 8px 0 0 18px; }
+    .setup-box code {
+        background: #fff; padding: 2px 7px;
+        border-radius: 4px; font-family: monospace;
+        font-size: 0.82rem;
+    }
+</style>
+</head>
+<body>
+
+<div class="app" id="shell">
+
+    <div id="dsSlot"></div>
+
+    <div class="grid" style="grid-template-columns: 1.25fr 1fr; gap:20px;">
+        <!-- LEFT: Settings -->
+        <div class="col gap-l">
+            <!-- Telegram channel -->
+            <div class="card">
+                <div class="card-head">
+                    <div class="card-title">
+                        <div class="ico blue"><i class="fa-solid fa-paper-plane"></i></div>
+                        <span data-i18n="channels">Notification channel</span>
+                    </div>
+                    <button class="btn sm" id="saveBtn"><i class="fa-solid fa-floppy-disk"></i> <span data-i18n="save_settings">Save settings</span></button>
+                </div>
+
+                <div class="tg-card">
+                    <div class="ch-icon"><i class="fa-brands fa-telegram"></i></div>
+                    <div>
+                        <h4>
+                            Telegram Bot
+                            <span class="badge green" style="font-size:0.7rem;"><i class="fa-solid fa-circle-check"></i> REAL · FREE</span>
+                        </h4>
+                        <div>
+                            <span class="bot-handle"><i class="fa-solid fa-robot"></i> @SmartFarmLand_bot</span>
+                            <span class="token-pill"><i class="fa-solid fa-key"></i> Token: ●●●●●●●●●kyFIM</span>
+                        </div>
+                        <div class="field" style="margin-top:14px; margin-bottom:6px;">
+                            <label style="font-weight:700;">Your Telegram Chat ID</label>
+                            <div style="display:flex; gap:8px;">
+                                <input type="text" id="tgChat" placeholder="e.g. 123456789" style="flex:1; padding:11px 14px; border:1px solid var(--border); border-radius:10px; font-family:monospace; font-size:0.95rem;">
+                                <button class="btn" id="autoDetectBtn" type="button"><i class="fa-solid fa-wand-magic-sparkles"></i> Auto-detect</button>
+                            </div>
+                            <div class="muted small" style="margin-top:6px;">Don't know your Chat ID? Send any message to <strong>@SmartFarmLand_bot</strong> on Telegram and click <strong>Auto-detect</strong>.</div>
+                        </div>
+                    </div>
+                    <label class="switch" title="Enable Telegram alerts"><input type="checkbox" id="tgSw" checked><span class="slider"></span></label>
+                </div>
+
+                <div class="setup-box" style="margin-top:14px;">
+                    <strong><i class="fa-solid fa-list-ol"></i> First-time setup (under 1 minute):</strong>
+                    <ol>
+                        <li>On your phone, open Telegram → search for <code>@SmartFarmLand_bot</code> → press <strong>Start</strong>.</li>
+                        <li>Send any message to the bot (say <code>hi</code>).</li>
+                        <li>Come back here → click <strong>Auto-detect</strong>. Your Chat ID is filled in automatically.</li>
+                        <li>Click <strong>Save settings</strong>, then <strong>Send test alert</strong>. Alert arrives on your phone 📱</li>
+                    </ol>
+                </div>
+
+                <hr class="soft">
+
+                <div class="row wrap gap-s">
+                    <button class="btn accent" id="testBtn"><i class="fa-solid fa-paper-plane"></i> <span data-i18n="send_test">Send test alert</span></button>
+                    <span class="muted small">Live-detected alerts are delivered to your Telegram the moment your ESP8266 crosses a threshold.</span>
+                </div>
+            </div>
+
+            <!-- Alert types -->
+            <div class="card">
+                <div class="card-head">
+                    <div class="card-title">
+                        <div class="ico red"><i class="fa-solid fa-list-check"></i></div>
+                        <span data-i18n="types">Alert types</span>
+                    </div>
+                    <span class="badge green"><span class="pulse"></span> watching live</span>
+                </div>
+                <div class="type-grid" id="typeGrid"></div>
+                <div style="margin-top:12px; font-size:0.82rem;" class="muted">
+                    <i class="fa-solid fa-circle-info"></i> Every rule reads directly from <code>/SmartFarm</code>. No additional sensors or firmware changes needed.
+                </div>
+            </div>
+
+            <!-- Do-not-disturb -->
+            <div class="card">
+                <div class="card-head">
+                    <div class="card-title">
+                        <div class="ico violet"><i class="fa-solid fa-moon"></i></div>
+                        <span data-i18n="dnd">Do-not-disturb</span>
+                    </div>
+                    <label class="switch"><input type="checkbox" id="dndSw"><span class="slider"></span></label>
+                </div>
+                <div class="muted small" style="margin-bottom:12px;" data-i18n="dnd_sub">Silence non-critical alerts during these hours</div>
+                <div class="row wrap gap-l">
+                    <div class="field" style="flex:1; min-width:140px; margin-bottom:0;">
+                        <label>From</label>
+                        <input type="time" id="dndFrom" value="22:00">
+                    </div>
+                    <div class="field" style="flex:1; min-width:140px; margin-bottom:0;">
+                        <label>Until</label>
+                        <input type="time" id="dndTo" value="06:00">
+                    </div>
+                </div>
+                <div class="muted small" style="margin-top:10px;">
+                    <i class="fa-solid fa-circle-info"></i> Critical alerts (motor failure, sensor offline) always break through DND.
+                </div>
+            </div>
+        </div>
+
+        <!-- RIGHT: History -->
+        <div class="card" style="align-self:flex-start;">
+            <div class="card-head">
+                <div class="card-title">
+                    <div class="ico amber"><i class="fa-solid fa-clock-rotate-left"></i></div>
+                    <span data-i18n="alert_history">Alert history</span>
+                </div>
+                <div class="btn-group">
+                    <button class="btn active" data-filter="all">All</button>
+                    <button class="btn" data-filter="high">Critical</button>
+                    <button class="btn" data-filter="med">Warn</button>
+                </div>
+            </div>
+            <div style="display:flex; justify-content:flex-end; gap:8px; margin-bottom:8px;">
+                <button class="btn sm ghost" id="clearHisBtn" title="Clear saved history"><i class="fa-solid fa-trash"></i> Clear history</button>
+            </div>
+            <div class="history" id="history"></div>
+            <div style="margin-top:12px; font-size:0.78rem;" class="muted center">
+                Alerts are detected in real time from <code>/SmartFarm</code> and delivered via Telegram. History persists in your browser.
+            </div>
+        </div>
+    </div>
+
+</div>
+
+<script src="translations.js"></script>
+<script src="shared.js"></script>
+<script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-app.js";
+    import { getDatabase, ref, onValue } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-database.js";
+    import { getAuth, signInAnonymously } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-auth.js";
+
+    window.mountShell("alerts", "alerts_title", "alerts_sub");
+    document.getElementById("dsSlot").innerHTML = window.dataSourceBadge("live");
+    window.Lang.apply();
+
+    const app = initializeApp(window.FIREBASE_CONFIG);
+    const db = getDatabase(app);
+    const auth = getAuth(app);
+
+    // ================================================================
+    // TELEGRAM BOT configuration
+    // Bot: @SmartFarmLand_bot (free, created via @BotFather)
+    // NOTE: For a college-project demo this token is embedded in client code.
+    // In production, this call would go through a small server endpoint
+    // so the token never ships to the browser.
+    // ================================================================
+    const TG_TOKEN = "8791567553:AAHTf9mjeAETSlyDjQi16p3ugjZGbukyFIM";
+    const TG_BOT_NAME = "SmartFarmLand_bot";
+
+    // ===== Alert types (feature flags) =====
+    const TYPES = [
+        { key: "type_motor", icon: "fa-gears", cls: "red" },
+        { key: "type_soil_low", icon: "fa-droplet-slash", cls: "amb" },
+        { key: "type_heavy_rain", icon: "fa-cloud-showers-heavy", cls: "blu" },
+        { key: "type_temp_high", icon: "fa-temperature-high", cls: "red" },
+        { key: "type_ph_abnormal", icon: "fa-flask", cls: "vio" },
+        { key: "type_sensor_off", icon: "fa-plug-circle-xmark", cls: "red" },
+    ];
+
+    const saved = JSON.parse(localStorage.getItem("farm_alerts") || "null") || {};
+
+    function renderTypes() {
+        const host = document.getElementById("typeGrid");
+        host.innerHTML = TYPES.map(t => `
+            <div class="type-row">
+                <div class="ic ${t.cls}"><i class="fa-solid ${t.icon}"></i></div>
+                <div class="label" data-i18n="${t.key}">${t.key}</div>
+                <label class="switch"><input type="checkbox" ${(!saved.types || saved.types[t.key] !== false) ? 'checked' : ''} data-type="${t.key}"><span class="slider"></span></label>
+            </div>
+        `).join("");
+        window.Lang.apply();
+    }
+    renderTypes();
+
+    // Prefill Chat ID + DND + switches
+    document.getElementById("tgChat").value = saved.tgChat || "";
+    document.getElementById("tgSw").checked = saved.tgOn !== false;
+    if (saved.dnd) {
+        document.getElementById("dndSw").checked = !!saved.dnd.on;
+        document.getElementById("dndFrom").value = saved.dnd.from || "22:00";
+        document.getElementById("dndTo").value = saved.dnd.to || "06:00";
+    }
+
+    document.getElementById("saveBtn").addEventListener("click", () => {
+        const types = {};
+        document.querySelectorAll("[data-type]").forEach(c => types[c.dataset.type] = c.checked);
+        localStorage.setItem("farm_alerts", JSON.stringify({
+            tgChat: document.getElementById("tgChat").value.trim(),
+            tgOn: document.getElementById("tgSw").checked,
+            types,
+            dnd: {
+                on: document.getElementById("dndSw").checked,
+                from: document.getElementById("dndFrom").value,
+                to: document.getElementById("dndTo").value,
+            }
+        }));
+        toast("Alert settings saved");
+    });
+
+    // ===== Auto-detect Chat ID via Telegram getUpdates =====
+    document.getElementById("autoDetectBtn").addEventListener("click", async () => {
+        const btn = document.getElementById("autoDetectBtn");
+        const orig = btn.innerHTML;
+        btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i>';
+        btn.disabled = true;
+        try {
+            const res = await fetch(`https://api.telegram.org/bot${TG_TOKEN}/getUpdates`);
+            const data = await res.json();
+            if (!data.ok) throw new Error(data.description || "Bot API error");
+            const updates = data.result || [];
+            if (!updates.length) {
+                toast("No messages yet. Send any message to @" + TG_BOT_NAME + " first.", "warn");
+                return;
+            }
+            // Take the most recent chat_id
+            const latest = updates[updates.length - 1];
+            const chatId = latest.message?.chat?.id || latest.my_chat_member?.chat?.id;
+            if (!chatId) { toast("Could not read Chat ID — try sending the bot a message first.", "warn"); return; }
+            document.getElementById("tgChat").value = String(chatId);
+            toast("Chat ID detected: " + chatId);
+        } catch (e) {
+            toast("Auto-detect failed: " + e.message, "err");
+        } finally {
+            btn.innerHTML = orig;
+            btn.disabled = false;
+        }
+    });
+
+    // ===== REAL Telegram send =====
+    async function sendTelegram(message) {
+        const chatId = document.getElementById("tgChat").value.trim();
+        if (!chatId) return { ok: false, reason: "No Chat ID set" };
+        try {
+            const res = await fetch(`https://api.telegram.org/bot${TG_TOKEN}/sendMessage`, {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ chat_id: chatId, text: message, parse_mode: "HTML" })
+            });
+            const data = await res.json();
+            return { ok: data.ok === true, reason: data.description || "" };
+        } catch (e) {
+            return { ok: false, reason: e.message };
+        }
+    }
+
+    // ===== LIVE RULE ENGINE - alerts persisted in localStorage =====
+    const HIS_KEY = "farm_alert_his";
+    let history = (() => {
+        try {
+            const arr = JSON.parse(localStorage.getItem(HIS_KEY) || "[]");
+            // Normalise any old entries where delivery was an object
+            return arr.map(h => {
+                const out = { ...h };
+                if (typeof out.delivery !== "string") {
+                    if (out.delivery && typeof out.delivery === "object") out.delivery = out.delivery.tg || "legacy";
+                    else out.delivery = "legacy";
+                }
+                return out;
+            });
+        } catch { return []; }
+    })();
+    function saveHis() { localStorage.setItem(HIS_KEY, JSON.stringify(history.slice(0, 100))); }
+    saveHis();
+
+    const ruleState = {
+        motor_fail: false, soil_low: false, heavy_rain: false,
+        temp_high: false, ph_abnormal: false, sensor_off: false,
+    };
+    let lastDataTs = 0;
+
+    function typeEnabled(key) {
+        for (const c of document.querySelectorAll("[data-type]")) if (c.dataset.type === key) return c.checked;
+        return true;
+    }
+
+    function inDnd(sev) {
+        // Critical always breaks through
+        if (sev === "high") return false;
+        if (!document.getElementById("dndSw").checked) return false;
+        const from = document.getElementById("dndFrom").value;
+        const to = document.getElementById("dndTo").value;
+        if (!from || !to) return false;
+        const now = new Date();
+        const mins = now.getHours() * 60 + now.getMinutes();
+        const [fh, fm] = from.split(":").map(Number);
+        const [th, tm] = to.split(":").map(Number);
+        const f = fh * 60 + fm, t = th * 60 + tm;
+        if (f < t) return mins >= f && mins < t;          // same-day window
+        return mins >= f || mins < t;                       // overnight window
+    }
+
+    async function fire(sev, icn, ic, tit, desc) {
+        const ev = {
+            sev, icn, ic, tit, desc,
+            time: new Date().toLocaleString(),
+            ts: Date.now(),
+            delivery: "pending",
+        };
+        history.unshift(ev);
+        saveHis();
+        renderHis();
+
+        if (!document.getElementById("tgSw").checked) {
+            ev.delivery = "telegram disabled";
+        } else if (inDnd(sev)) {
+            ev.delivery = "silenced (DND)";
+        } else {
+            const severityEmoji = sev === "high" ? "🔴" : sev === "med" ? "🟡" : "🟢";
+            const msg = `${severityEmoji} <b>Smart Farm Alert</b>\n<b>${tit}</b>\n${desc}\n\n<i>${new Date().toLocaleString()}</i>`;
+            const r = await sendTelegram(msg);
+            ev.delivery = r.ok ? "sent" : ("failed: " + (r.reason || "error"));
+            if (r.ok) toast("Telegram: delivered ✓");
+            else toast("Telegram: " + (r.reason || "failed"), "err");
+        }
+        saveHis();
+        renderHis();
+    }
+
+    function evaluate(d) {
+        const now = Date.now();
+        lastDataTs = now;
+
+        const motor = d.motor || "OFF";
+        const mode = d.mode || "auto";
+        const manualMotor = Number(d.manual_motor || 0);
+        const motorFail = mode === "manual" && manualMotor === 1 && motor === "OFF";
+        if (motorFail !== ruleState.motor_fail) {
+            ruleState.motor_fail = motorFail;
+            if (motorFail && typeEnabled("type_motor"))
+                fire("high", "red", "fa-gears", "Motor failure detected",
+                    `Manual command = ON but relay reports OFF. Check wiring/power.`);
+        }
+
+        const soil = Number(d.soil_percent) || 0;
+        const soilLow = soil < 25;
+        if (soilLow !== ruleState.soil_low) {
+            ruleState.soil_low = soilLow;
+            if (soilLow && typeEnabled("type_soil_low"))
+                fire("med", "amb", "fa-droplet-slash", "Low soil moisture",
+                    `Soil dropped to ${soil.toFixed(0)}%. Auto-irrigation ${mode === "auto" ? "will start" : "needs manual trigger"}.`);
+        }
+
+        const heavyRain = d.rain === "Heavy Rain";
+        if (heavyRain !== ruleState.heavy_rain) {
+            ruleState.heavy_rain = heavyRain;
+            if (heavyRain && typeEnabled("type_heavy_rain"))
+                fire("low", "blu", "fa-cloud-showers-heavy", "Heavy rain detected",
+                    `Motor disabled by auto-rule. Natural irrigation active.`);
+        }
+
+        const temp = Number(d.temperature) || 0;
+        const tempHigh = temp > 36;
+        if (tempHigh !== ruleState.temp_high) {
+            ruleState.temp_high = tempHigh;
+            if (tempHigh && typeEnabled("type_temp_high"))
+                fire("med", "red", "fa-temperature-high", "High temperature",
+                    `Ambient ${temp.toFixed(1)}°C — consider shading or extra watering.`);
+        }
+
+        const ph = Number(d.ph_value) || 0;
+        const phBad = ph > 0 && (ph < 5.0 || ph > 8.0);
+        if (phBad !== ruleState.ph_abnormal) {
+            ruleState.ph_abnormal = phBad;
+            if (phBad && typeEnabled("type_ph_abnormal"))
+                fire("med", "vio", "fa-flask", "Abnormal soil pH",
+                    `pH = ${ph.toFixed(2)} is outside the safe range (5.0–8.0). Consider amendment.`);
+        }
+
+        if (ruleState.sensor_off) {
+            ruleState.sensor_off = false;
+            if (typeEnabled("type_sensor_off"))
+                fire("low", "grn", "fa-plug", "Sensor reconnected",
+                    "ESP8266 live stream resumed.");
+        }
+    }
+
+    // Watchdog
+    setInterval(() => {
+        if (!lastDataTs) return;
+        if (Date.now() - lastDataTs > 30000 && !ruleState.sensor_off) {
+            ruleState.sensor_off = true;
+            if (typeEnabled("type_sensor_off"))
+                fire("high", "red", "fa-plug-circle-xmark", "ESP8266 sensor offline",
+                    `No Firebase update for ${Math.round((Date.now() - lastDataTs) / 1000)}s. Check WiFi / power.`);
+        }
+    }, 10000);
+
+    // History rendering
+    let filter = "all";
+    function renderHis() {
+        const host = document.getElementById("history");
+        const items = history.filter(h => filter === "all" || h.sev === filter);
+        if (!items.length) {
+            host.innerHTML = `<div class="muted small center" style="padding:20px;"><i class="fa-solid fa-check-circle" style="color:#22c55e; font-size:1.4rem;"></i><br>No alerts yet — all systems healthy.</div>`;
+            return;
+        }
+        host.innerHTML = items.slice(0, 40).map(h => {
+            // Defensive: delivery may be anything from legacy versions.
+            const dev = typeof h.delivery === "string" ? h.delivery : "pending";
+            let cls = "queued", icn = "fa-clock", lbl = dev || "pending";
+            if (dev === "sent") { cls = "sent"; icn = "fa-circle-check"; lbl = "Telegram delivered"; }
+            else if (dev.startsWith("failed")) { cls = "failed"; icn = "fa-circle-xmark"; lbl = dev; }
+            else if (dev === "silenced (DND)") { cls = "queued"; icn = "fa-moon"; lbl = "Silenced (DND)"; }
+            else if (dev === "telegram disabled") { cls = "queued"; icn = "fa-bell-slash"; lbl = "Telegram off"; }
+            else if (dev === "legacy") { cls = "queued"; icn = "fa-clock-rotate-left"; lbl = "From earlier session"; }
+            return `
+            <div class="his-item sev-${h.sev}">
+                <div class="icn ${h.icn}"><i class="fa-solid ${h.ic}"></i></div>
+                <div style="flex:1;">
+                    <div class="tit">${h.tit}</div>
+                    <div class="desc">${h.desc}</div>
+                    <div class="time"><i class="fa-regular fa-clock"></i> ${h.time}</div>
+                    <span class="delivery-chip ${cls}"><i class="fa-solid ${icn}"></i> ${lbl}</span>
+                </div>
+            </div>`;
+        }).join("");
+    }
+    renderHis();
+    document.querySelectorAll("[data-filter]").forEach(b => b.addEventListener("click", () => {
+        document.querySelectorAll("[data-filter]").forEach(x => x.classList.remove("active"));
+        b.classList.add("active");
+        filter = b.dataset.filter;
+        renderHis();
+    }));
+
+    // Clear history button
+    document.getElementById("clearHisBtn").addEventListener("click", () => {
+        if (!confirm("Clear all alert history?")) return;
+        history = [];
+        saveHis();
+        renderHis();
+        toast("Alert history cleared");
+    });
+
+    // Test alert
+    document.getElementById("testBtn").addEventListener("click", async () => {
+        const btn = document.getElementById("testBtn");
+        const orig = btn.innerHTML;
+        btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Sending...';
+        btn.disabled = true;
+        await fire("low", "grn", "fa-paper-plane", "Test alert",
+            `Test from Smart Farm dashboard — sensors are being monitored in real time.`);
+        btn.innerHTML = orig;
+        btn.disabled = false;
+    });
+
+    // Subscribe
+    async function start() {
+        try { await signInAnonymously(auth); } catch (e) { }
+        onValue(ref(db, "/SmartFarm"), (snap) => {
+            const d = snap.val();
+            if (d) { window.setLiveChip("live"); evaluate(d); }
+            else window.setLiveChip("offline");
+        }, () => window.setLiveChip("offline"));
+    }
+    start();
+</script>
+</body>
+</html>

@@ -1,0 +1,367 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Disease Risk · Smart Farm Land</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Noto+Sans+Telugu:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+<link rel="stylesheet" href="shared.css">
+<style>
+    .risk-hero {
+        background: linear-gradient(135deg, #2a7a42, #3d9b5c);
+        color: #fff;
+        border-radius: 24px;
+        padding: 28px;
+        margin-bottom: 22px;
+        display: grid;
+        grid-template-columns: 1fr auto;
+        gap: 24px;
+        align-items: center;
+    }
+    .risk-hero.warn { background: linear-gradient(135deg, #78350f, #b45309); }
+    .risk-hero.high { background: linear-gradient(135deg, #7f1d1d, #b91c1c); }
+    .risk-hero h3 { font-size: 0.95rem; opacity: 0.9; font-weight: 600; }
+    .risk-hero .big {
+        font-size: 2.6rem; font-weight: 800; letter-spacing: -1px; line-height: 1.1; margin: 6px 0;
+    }
+    .risk-hero .sub { opacity: 0.9; }
+    .risk-hero .conds {
+        display: flex; gap: 20px; margin-top: 16px; flex-wrap: wrap;
+    }
+    .risk-hero .conds div strong { display: block; font-size: 1.4rem; font-weight: 800; }
+    .risk-hero .conds div span { font-size: 0.78rem; opacity: 0.85; }
+
+    .gauge {
+        position: relative;
+        width: 160px; height: 160px;
+        display: grid; place-items: center;
+    }
+    .gauge svg { transform: rotate(-90deg); }
+    .gauge .val {
+        position: absolute; inset: 0;
+        display: grid; place-items: center;
+        font-weight: 800; font-size: 1.4rem;
+    }
+
+    .rule-grid { display: flex; flex-direction: column; gap: 10px; }
+    .rule {
+        display: grid;
+        grid-template-columns: 40px 1fr auto;
+        align-items: center;
+        gap: 14px;
+        padding: 14px;
+        background: #fff;
+        border: 1px solid var(--border-soft);
+        border-radius: 14px;
+    }
+    .rule .ic {
+        width: 40px; height: 40px; border-radius: 10px;
+        display: grid; place-items: center;
+        font-size: 1.1rem;
+    }
+    .rule.triggered .ic { background: #fee2e2; color: #991b1b; }
+    .rule.warn .ic { background: #fef3c7; color: #92400e; }
+    .rule.ok .ic { background: #dcfce7; color: #166534; }
+    .rule .nm { font-weight: 700; font-size: 0.9rem; }
+    .rule .rng { font-size: 0.78rem; color: var(--text-muted); margin-top: 2px; }
+    .rule .rng code { font-family: 'Inter', monospace; background: #f1f5f9; padding: 2px 7px; border-radius: 6px; font-size: 0.76rem; }
+
+    .lib-grid {
+        display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 12px;
+    }
+    .lib-card {
+        padding: 16px; border-radius: 14px;
+        background: var(--bg);
+        border: 1px solid var(--border-soft);
+    }
+    .lib-card.match { background: #fef2f2; border-color: #fca5a5; }
+    .lib-card h5 { font-size: 0.95rem; margin-bottom: 4px; color: var(--text); }
+    .lib-card .crop { font-size: 0.7rem; color: var(--primary); font-weight: 600; text-transform: uppercase; margin-bottom: 6px; letter-spacing: 0.4px; }
+    .lib-card .cond { font-size: 0.78rem; color: var(--text-muted); line-height: 1.5; margin-top: 6px; }
+    .lib-card .treat {
+        margin-top: 10px; padding-top: 10px; border-top: 1px dashed #cbd5e1;
+        font-size: 0.82rem;
+    }
+
+    .formula {
+        background: #0f172a; color: #a7f3d0;
+        padding: 14px 16px; border-radius: 12px;
+        font-family: 'Inter', monospace;
+        font-size: 0.85rem;
+        line-height: 1.6;
+        border-left: 3px solid #22c55e;
+    }
+    .formula .lbl { color: #94a3b8; font-size: 0.72rem; text-transform: uppercase; letter-spacing: 1px; }
+</style>
+</head>
+<body>
+
+<div class="app" id="shell">
+
+    <div id="dsSlot"></div>
+
+    <!-- Risk hero -->
+    <div class="risk-hero" id="riskHero">
+        <div>
+            <h3 data-i18n="dis_risk">Disease risk level</h3>
+            <div class="big" id="riskLabel">--</div>
+            <div class="sub" id="riskSub">Waiting for live sensor data…</div>
+            <div class="conds">
+                <div><strong id="cTemp">--°C</strong><span data-i18n="temperature">Temperature</span></div>
+                <div><strong id="cHum">--%</strong><span data-i18n="humidity">Humidity</span></div>
+                <div><strong id="cSoil">--%</strong><span data-i18n="soil_moisture">Soil Moisture</span></div>
+                <div><strong id="cRain">--</strong><span data-i18n="rain">Rain</span></div>
+            </div>
+        </div>
+        <div class="gauge" id="gauge">
+            <svg width="160" height="160">
+                <circle cx="80" cy="80" r="70" stroke="rgba(255,255,255,0.15)" stroke-width="12" fill="none"/>
+                <circle id="ring" cx="80" cy="80" r="70" stroke="#fbbf24" stroke-width="12" fill="none"
+                        stroke-dasharray="439.8" stroke-dashoffset="439.8" stroke-linecap="round"/>
+            </svg>
+            <div class="val" id="riskPct">0%</div>
+        </div>
+    </div>
+
+    <div class="grid cols-2">
+        <!-- Risk rules -->
+        <div class="card" style="grid-column: span 2;">
+            <div class="card-head">
+                <div class="card-title">
+                    <div class="ico red"><i class="fa-solid fa-list-check"></i></div>
+                    <span>Risk factors</span>
+                </div>
+                <span class="badge violet"><i class="fa-solid fa-wand-magic-sparkles"></i> Rule engine</span>
+            </div>
+            <div class="rule-grid" id="ruleGrid"></div>
+            <div style="margin-top:14px; font-size:0.82rem;" class="muted">
+                <i class="fa-solid fa-circle-info"></i> Risk factors evaluate thresholds from well-documented plant pathology research (humidity, leaf wetness proxy, temperature).
+            </div>
+        </div>
+
+        <!-- Library, full width -->
+        <div class="card" style="grid-column: span 2;">
+            <div class="card-head">
+                <div class="card-title">
+                    <div class="ico amber"><i class="fa-solid fa-book-open"></i></div>
+                    <span data-i18n="dis_library">Condition-based disease library</span>
+                </div>
+                <span class="badge amber"><i class="fa-solid fa-triangle-exclamation"></i> <span id="matchCount">0</span> matching current conditions</span>
+            </div>
+            <div class="lib-grid" id="libGrid"></div>
+        </div>
+    </div>
+</div>
+
+<script src="translations.js"></script>
+<script src="shared.js"></script>
+<script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-app.js";
+    import { getDatabase, ref, onValue } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-database.js";
+    import { getAuth, signInAnonymously } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-auth.js";
+
+    window.mountShell("disease", "dis_title", "dis_sub");
+    // data source badge
+    document.getElementById("dsSlot").innerHTML = window.dataSourceBadge("computed");
+    window.Lang.apply();
+
+    const app = initializeApp(window.FIREBASE_CONFIG);
+    const db = getDatabase(app);
+    const auth = getAuth(app);
+
+    // Condition-based disease library
+    const DB = [
+        {
+            id: "powdery_mildew",
+            name: { en: "Powdery Mildew", te: "పొడి బూజు" },
+            crop: "Tomato, Chili, Grape",
+            triggers: { humidityMin: 65, humidityMax: 90, tempMin: 20, tempMax: 28, rainMax: "Light Rain", soilMin: 50 },
+            cond: { en: "High humidity, moderate warmth, low rainfall.", te: "అధిక తేమ, మోస్తరు వేడి, తక్కువ వర్షం." },
+            treat: { en: "Spray milk (1:10) or sulphur 3g/L weekly.", te: "వారానికి పాలు లేదా సల్ఫర్ పిచికారీ." }
+        },
+        {
+            id: "late_blight",
+            name: { en: "Late Blight", te: "ఆలస్య ఎండు" },
+            crop: "Potato, Tomato",
+            triggers: { humidityMin: 80, tempMin: 15, tempMax: 22, rainMin: "Light Rain", soilMin: 70 },
+            cond: { en: "Very humid + cool temperatures + recent rain.", te: "చాలా తేమ, చల్లని ఉష్ణోగ్రత, వర్షం." },
+            treat: { en: "Mancozeb 2g/L; remove infected foliage.", te: "మాంకోజెబ్ 2g/L; రోగ ఆకులు తొలగించండి." }
+        },
+        {
+            id: "leaf_blight",
+            name: { en: "Leaf Blight", te: "ఆకు ఎండు తెగులు" },
+            crop: "Rice, Wheat, Maize",
+            triggers: { humidityMin: 75, tempMin: 25, tempMax: 32, rainMin: "Light Rain" },
+            cond: { en: "High humidity and warm temperatures (25-32°C).", te: "అధిక తేమ మరియు 25-32°C వేడి." },
+            treat: { en: "Copper oxychloride 3g/L spray.", te: "కాపర్ ఆక్సీక్లోరైడ్ 3g/L." }
+        },
+        {
+            id: "rust",
+            name: { en: "Leaf Rust", te: "తుప్పు తెగులు" },
+            crop: "Wheat, Coffee, Bean",
+            triggers: { humidityMin: 70, tempMin: 15, tempMax: 25 },
+            cond: { en: "Mild temperatures with sustained humidity.", te: "మోస్తరు ఉష్ణోగ్రత + తేమ." },
+            treat: { en: "Propiconazole 0.1%; remove debris.", te: "ప్రొపికోనజోల్ 0.1%." }
+        },
+        {
+            id: "bacterial_wilt",
+            name: { en: "Bacterial Wilt", te: "బ్యాక్టీరియల్ వాడు" },
+            crop: "Tomato, Brinjal, Chili",
+            triggers: { tempMin: 28, humidityMin: 70, soilMin: 75 },
+            cond: { en: "Hot + waterlogged soil conditions.", te: "వేడి + తడిసిన నేల." },
+            treat: { en: "Improve drainage; copper bactericides.", te: "నీటి పారుదల; కాపర్ బ్యాక్టీరిసైడ్." }
+        },
+        {
+            id: "root_rot",
+            name: { en: "Root Rot", te: "వేర్ల కుళ్ళు" },
+            crop: "Most crops",
+            triggers: { soilMin: 85, tempMin: 20 },
+            cond: { en: "Soil saturation above 85% for prolonged periods.", te: "నేల 85% పైగా తడిగా ఉండటం." },
+            treat: { en: "Stop irrigation; Trichoderma drench.", te: "నీటిపారుదల ఆపండి; ట్రైకోడెర్మా." }
+        },
+        {
+            id: "healthy",
+            name: { en: "Healthy conditions", te: "ఆరోగ్యకర పరిస్థితులు" },
+            crop: "All",
+            triggers: { humidityMax: 65, soilMax: 70 },
+            cond: { en: "Balanced humidity, moderate soil, good airflow.", te: "సమతుల్య తేమ, మోస్తరు నేల." },
+            treat: { en: "Maintain current care. Weekly visual check.", te: "ప్రస్తుత సంరక్షణ కొనసాగించండి." }
+        }
+    ];
+
+    // Convert rain label to score
+    const rainScore = (r) => r === "Heavy Rain" ? 1 : r === "Light Rain" ? 0.6 : 0;
+
+    function computeRisk(d) {
+        const H = Number(d.humidity) || 0;
+        const T = Number(d.temperature) || 0;
+        const S = Number(d.soil_percent) || 0;
+        const R = rainScore(d.rain);
+
+        const HS = window.clamp((H - 60) / 30, 0, 1);
+        const TS = (T >= 22 && T <= 30) ? 1 : window.clamp(1 - Math.abs(((T >= 22 && T <= 30) ? 0 : (T < 22 ? 22 - T : T - 30)) / 10), 0, 1);
+        const RS = R;
+        const SS = window.clamp((S - 70) / 30, 0, 1);
+
+        const score = Math.round((0.40 * HS + 0.25 * TS + 0.20 * RS + 0.15 * SS) * 100);
+        return { score, HS, TS, RS, SS, H, T, S, R };
+    }
+
+    function rainMeetsMin(current, min) {
+        if (!min) return true;
+        const order = { "No Rain": 0, "Light Rain": 1, "Heavy Rain": 2 };
+        return (order[current] ?? 0) >= (order[min] ?? 0);
+    }
+    function rainMeetsMax(current, max) {
+        if (!max) return true;
+        const order = { "No Rain": 0, "Light Rain": 1, "Heavy Rain": 2 };
+        return (order[current] ?? 0) <= (order[max] ?? 2);
+    }
+
+    function matchesLibrary(d, lib) {
+        const H = Number(d.humidity) || 0;
+        const T = Number(d.temperature) || 0;
+        const S = Number(d.soil_percent) || 0;
+        const R = d.rain || "No Rain";
+        const g = lib.triggers;
+        if (g.humidityMin != null && H < g.humidityMin) return false;
+        if (g.humidityMax != null && H > g.humidityMax) return false;
+        if (g.tempMin != null && T < g.tempMin) return false;
+        if (g.tempMax != null && T > g.tempMax) return false;
+        if (g.soilMin != null && S < g.soilMin) return false;
+        if (g.soilMax != null && S > g.soilMax) return false;
+        if (g.rainMin != null && !rainMeetsMin(R, g.rainMin)) return false;
+        if (g.rainMax != null && !rainMeetsMax(R, g.rainMax)) return false;
+        return true;
+    }
+
+    function render(d) {
+        const r = computeRisk(d);
+
+        document.getElementById("cTemp").textContent = r.T.toFixed(1) + "°C";
+        document.getElementById("cHum").textContent = r.H.toFixed(0) + "%";
+        document.getElementById("cSoil").textContent = r.S.toFixed(0) + "%";
+        document.getElementById("cRain").textContent = d.rain || "--";
+        document.getElementById("riskPct").textContent = r.score + "%";
+
+        const circumference = 439.8;
+        document.getElementById("ring").setAttribute("stroke-dashoffset", circumference * (1 - r.score / 100));
+
+        const hero = document.getElementById("riskHero");
+        hero.className = "risk-hero " + (r.score >= 60 ? "high" : r.score >= 35 ? "warn" : "");
+        const rl = document.getElementById("riskLabel");
+        const rs = document.getElementById("riskSub");
+        if (r.score >= 60) {
+            rl.textContent = Lang.current === "te" ? "అధిక ప్రమాదం" : "High Risk";
+            rs.textContent = Lang.current === "te" ? "తెగుల్ల నివారణ చర్యలు వెంటనే తీసుకోండి." : "Take preventive disease-control measures now.";
+        } else if (r.score >= 35) {
+            rl.textContent = Lang.current === "te" ? "మోస్తరు ప్రమాదం" : "Moderate Risk";
+            rs.textContent = Lang.current === "te" ? "ఆకులను గమనించండి; ముందు జాగ్రత్త పాటించండి." : "Monitor leaves closely; prepare preventive spray.";
+        } else {
+            rl.textContent = Lang.current === "te" ? "తక్కువ ప్రమాదం" : "Low Risk";
+            rs.textContent = Lang.current === "te" ? "పరిస్థితులు తెగుళ్లకు అనుకూలంగా లేవు." : "Conditions do not favour common diseases.";
+        }
+
+        // Rules
+        const rules = [
+            { nm: Lang.current === "te" ? "అధిక తేమ (>70%)" : "High humidity (>70%)", range: `H = ${r.H.toFixed(0)}%`, trigger: r.H > 70, icon: "fa-droplet" },
+            { nm: Lang.current === "te" ? "తెగులు-అనుకూల ఉష్ణోగ్రత (22–30°C)" : "Disease-favouring temperature (22–30°C)", range: `T = ${r.T.toFixed(1)}°C`, trigger: (r.T >= 22 && r.T <= 30), icon: "fa-temperature-half" },
+            { nm: Lang.current === "te" ? "ఇటీవల వర్షం" : "Recent rainfall", range: `Rain = ${d.rain || "--"}`, trigger: (d.rain && d.rain !== "No Rain"), icon: "fa-cloud-rain" },
+            { nm: Lang.current === "te" ? "నేల తడిగా ఉంది (>70%)" : "Soil over-saturated (>70%)", range: `Soil = ${r.S.toFixed(0)}%`, trigger: r.S > 70, icon: "fa-water" },
+        ];
+        document.getElementById("ruleGrid").innerHTML = rules.map(x => `
+            <div class="rule ${x.trigger ? 'triggered' : 'ok'}">
+                <div class="ic"><i class="fa-solid ${x.icon}"></i></div>
+                <div>
+                    <div class="nm">${x.nm}</div>
+                    <div class="rng"><code>${x.range}</code></div>
+                </div>
+                <span class="badge ${x.trigger ? 'red' : 'green'}"><i class="fa-solid ${x.trigger ? 'fa-triangle-exclamation' : 'fa-check'}"></i> ${x.trigger ? (Lang.current === 'te' ? 'ప్రేరేపితం' : 'Triggered') : (Lang.current === 'te' ? 'సురక్షితం' : 'OK')}</span>
+            </div>
+        `).join("");
+
+        // Library matching
+        let matches = 0;
+        document.getElementById("libGrid").innerHTML = DB.filter(l => l.id !== "healthy").map(l => {
+            const m = matchesLibrary(d, l);
+            if (m) matches++;
+            return `
+            <div class="lib-card ${m ? 'match' : ''}">
+                <div class="crop">${l.crop}</div>
+                <h5>${l.name[Lang.current] || l.name.en}${m ? ' <i class="fa-solid fa-triangle-exclamation" style="color:#dc2626; font-size:0.9rem;" title="Matches current conditions"></i>' : ''}</h5>
+                <div class="cond"><i class="fa-solid fa-cloud-sun-rain"></i> ${l.cond[Lang.current] || l.cond.en}</div>
+                <div class="treat"><strong>${Lang.t('dis_treatment')}:</strong> ${l.treat[Lang.current] || l.treat.en}</div>
+            </div>`;
+        }).join("");
+        document.getElementById("matchCount").textContent = matches;
+    }
+
+    // Subscribe
+    async function start() {
+        try { await signInAnonymously(auth); } catch (e) { }
+        onValue(ref(db, "/SmartFarm"), (snap) => {
+            const d = snap.val();
+            if (d) { window.setLiveChip("live"); render(d); }
+            else window.setLiveChip("offline");
+        }, () => window.setLiveChip("offline"));
+    }
+    start();
+
+    // Demo fallback
+    setTimeout(() => {
+        if (document.getElementById("cTemp").textContent === "--°C") {
+            render({ humidity: 72, temperature: 26.5, soil_percent: 68, rain: "No Rain" });
+            window.setLiveChip("offline");
+        }
+    }, 6000);
+
+    // Re-render on language change
+    document.querySelectorAll("[data-lang-btn]").forEach(b => b.addEventListener("click", () => setTimeout(() => {
+        // Trigger a refresh by reading current displayed conditions back (simple re-render)
+        const demo = { humidity: parseFloat(document.getElementById("cHum").textContent) || 0, temperature: parseFloat(document.getElementById("cTemp").textContent) || 0, soil_percent: parseFloat(document.getElementById("cSoil").textContent) || 0, rain: document.getElementById("cRain").textContent };
+        render(demo);
+    }, 50)));
+</script>
+</body>
+</html>

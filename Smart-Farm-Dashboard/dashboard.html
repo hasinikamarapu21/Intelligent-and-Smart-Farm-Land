@@ -1,0 +1,567 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Live Dashboard · Smart Farm Land</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Noto+Sans+Telugu:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+<link rel="stylesheet" href="shared.css">
+<style>
+    /* Hero irrigation card */
+    .hero-card {
+        background:
+          radial-gradient(600px 240px at 85% 0%, rgba(245,158,11,0.18), transparent 60%),
+          linear-gradient(135deg, #2a7a42 0%, #3d9b5c 50%, #5cb879 100%);
+        color: #fff;
+        border-radius: 26px;
+        padding: 28px;
+        box-shadow: 0 20px 40px -18px rgba(15, 59, 44, 0.35);
+        position: relative;
+        overflow: hidden;
+    }
+    .hero-card::after {
+        content: "";
+        position: absolute;
+        right: -40px; bottom: -60px;
+        width: 220px; height: 220px;
+        background: radial-gradient(circle, rgba(255,255,255,0.06), transparent 70%);
+        border-radius: 50%;
+    }
+    .hero-card .h-top {
+        display: flex;
+        justify-content: space-between;
+        align-items: flex-start;
+        gap: 16px;
+    }
+    .hero-card h3 {
+        font-size: 1rem;
+        font-weight: 600;
+        opacity: 0.9;
+        display: flex;
+        align-items: center;
+        gap: 10px;
+    }
+    .hero-card .soil-number {
+        font-size: 3.8rem;
+        font-weight: 800;
+        letter-spacing: -2px;
+        line-height: 1;
+        margin-top: 8px;
+    }
+    .hero-card .soil-label {
+        opacity: 0.9;
+        font-size: 1rem;
+        margin-top: 4px;
+        font-weight: 500;
+    }
+    .hero-card .bar {
+        background: rgba(255,255,255,0.15);
+        border-radius: 30px;
+        height: 12px;
+        margin: 16px 0 10px;
+        overflow: hidden;
+    }
+    .hero-card .bar-fill {
+        height: 100%;
+        background: linear-gradient(90deg, #fbbf24, #22c55e);
+        border-radius: 30px;
+        transition: width 0.5s;
+    }
+    .hero-card .actions {
+        display: flex;
+        gap: 10px;
+        flex-wrap: wrap;
+        margin-top: 20px;
+        position: relative;
+        z-index: 1;
+    }
+    .hero-card .actions .btn {
+        background: rgba(255,255,255,0.18);
+        color: #fff;
+        border: 1px solid rgba(255,255,255,0.25);
+    }
+    .hero-card .actions .btn.active {
+        background: #f59e0b;
+        color: #7c2d12;
+        border-color: #fcd34d;
+    }
+    .hero-card .actions .btn.success {
+        background: #16a34a; color: #fff; border-color: #22c55e;
+    }
+    .hero-card .actions .btn.danger { background: #dc2626; color: #fff; border-color: #ef4444; }
+    .hero-card .mode-line {
+        display: flex;
+        gap: 10px;
+        align-items: center;
+        margin-top: 14px;
+        font-size: 0.85rem;
+    }
+    .hero-card .mode-line .badge { background: rgba(255,255,255,0.15); color: #fde68a; }
+
+    /* pH visual */
+    .ph-scale {
+        position: relative;
+        height: 28px;
+        border-radius: 40px;
+        background: linear-gradient(90deg,
+            #dc2626 0%, #f97316 20%, #facc15 45%, #22c55e 55%, #0ea5e9 70%, #7c3aed 100%);
+        margin: 18px 0 10px;
+    }
+    .ph-marker {
+        position: absolute;
+        top: -6px;
+        width: 14px; height: 40px;
+        background: #fff;
+        border-radius: 6px;
+        box-shadow: 0 4px 8px rgba(0,0,0,0.2);
+        transform: translateX(-50%);
+        transition: left 0.4s;
+    }
+    .ph-legend {
+        display: flex;
+        justify-content: space-between;
+        font-size: 0.72rem;
+        color: var(--text-muted);
+        font-weight: 500;
+    }
+
+    /* Climate gauges */
+    .climate-split {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 18px;
+    }
+    .climate-box {
+        padding: 14px;
+        background: var(--bg);
+        border-radius: 16px;
+        text-align: center;
+    }
+    .climate-box .metric { font-size: 1.8rem; }
+    .climate-box.warm { background: linear-gradient(135deg, #fff7ed, #fed7aa); }
+    .climate-box.cool { background: linear-gradient(135deg, #ecfeff, #a5f3fc); }
+
+    /* Quick stats */
+    .stat-strip {
+        display: grid;
+        grid-template-columns: repeat(4, 1fr);
+        gap: 14px;
+        margin-bottom: 22px;
+    }
+    .stat {
+        background: #fff;
+        padding: 16px 18px;
+        border-radius: 18px;
+        border: 1px solid var(--border-soft);
+        display: flex;
+        align-items: center;
+        gap: 14px;
+        box-shadow: var(--shadow-sm);
+    }
+    .stat .icon {
+        width: 46px; height: 46px; border-radius: 12px;
+        display: grid; place-items: center;
+        font-size: 1.2rem;
+    }
+    .stat.g .icon { background: #dcfce7; color: #166534; }
+    .stat.b .icon { background: #dbeafe; color: #1e40af; }
+    .stat.a .icon { background: #fef3c7; color: #92400e; }
+    .stat.r .icon { background: #fee2e2; color: #991b1b; }
+    .stat .num { font-size: 1.4rem; font-weight: 800; color: var(--text); letter-spacing: -0.5px; }
+    .stat .lbl { font-size: 0.78rem; color: var(--text-muted); font-weight: 500; }
+
+    @media (max-width: 900px) {
+        .stat-strip { grid-template-columns: repeat(2, 1fr); }
+    }
+    @media (max-width: 520px) {
+        .stat-strip { grid-template-columns: 1fr; }
+        .hero-card .soil-number { font-size: 3rem; }
+    }
+</style>
+</head>
+<body>
+
+<div class="app" id="shell">
+    <!-- CONTENT: shared.js will wrap this in sidebar + topbar -->
+
+    <div id="dsSlot"></div>
+
+    <div class="stat-strip">
+        <div class="stat g">
+            <div class="icon"><i class="fa-solid fa-seedling"></i></div>
+            <div>
+                <div class="num" id="statSoil">--%</div>
+                <div class="lbl" data-i18n="soil_moisture">Soil Moisture</div>
+            </div>
+        </div>
+        <div class="stat b">
+            <div class="icon"><i class="fa-solid fa-cloud-rain"></i></div>
+            <div>
+                <div class="num" id="statRain">--</div>
+                <div class="lbl" data-i18n="rain">Rainfall</div>
+            </div>
+        </div>
+        <div class="stat a">
+            <div class="icon"><i class="fa-solid fa-temperature-half"></i></div>
+            <div>
+                <div class="num" id="statTemp">--°C</div>
+                <div class="lbl" data-i18n="temperature">Temperature</div>
+            </div>
+        </div>
+        <div class="stat r">
+            <div class="icon"><i class="fa-solid fa-bell"></i></div>
+            <div>
+                <div class="num" id="statAlerts">0</div>
+                <div class="lbl">Active alerts</div>
+            </div>
+        </div>
+    </div>
+
+    <!-- HERO: Soil + Irrigation control -->
+    <div class="hero-card">
+        <div class="h-top">
+            <div style="flex:1;">
+                <h3><i class="fa-solid fa-droplet"></i> <span data-i18n="soil_moisture">Soil Moisture</span> & <span data-i18n="motor">Irrigation Motor</span></h3>
+                <div class="soil-number" id="soilBig">--%</div>
+                <div class="soil-label"><span id="soilLbl">--</span> · <span data-i18n="soil_volumetric">Volumetric water content</span></div>
+                <div class="bar"><div class="bar-fill" id="soilBar" style="width:0%"></div></div>
+                <div class="mode-line">
+                    <span class="badge" id="modePill"><i class="fa-solid fa-robot"></i> <span data-i18n="auto_mode">AUTO MODE</span></span>
+                    <span class="badge" id="motorPill"><i class="fa-solid fa-stop"></i> <span data-i18n="stopped">STOPPED</span></span>
+                </div>
+            </div>
+            <div style="text-align:right;">
+                <div style="opacity:0.85; font-size:0.85rem;"><span data-i18n="last_update">Last update</span></div>
+                <div style="font-weight:700;" id="updAt">--:--</div>
+            </div>
+        </div>
+        <div class="actions">
+            <button class="btn active" id="autoBtn"><i class="fa-solid fa-microchip"></i> <span data-i18n="auto">AUTO</span></button>
+            <button class="btn" id="manualBtn"><i class="fa-solid fa-hand-paper"></i> <span data-i18n="manual">MANUAL</span></button>
+            <button class="btn success" id="motorBtn" disabled><i class="fa-solid fa-lock"></i> <span data-i18n="motor_locked">Switch to MANUAL to control</span></button>
+        </div>
+        <div style="margin-top:14px; font-size:0.8rem; opacity:0.85;">
+            <i class="fa-solid fa-circle-info"></i> <span data-i18n="auto_note">Auto: motor runs if soil < 70% & no rain. Manual override available.</span>
+        </div>
+    </div>
+
+    <div style="height:22px"></div>
+
+    <div class="grid auto">
+        <!-- Rainfall card -->
+        <div class="card">
+            <div class="card-head">
+                <div class="card-title">
+                    <div class="ico blue"><i class="fa-solid fa-cloud-rain"></i></div>
+                    <span data-i18n="rain">Rainfall</span>
+                </div>
+                <span class="badge blue" id="rainBadge">--</span>
+            </div>
+            <div class="row between">
+                <i id="rainIcon" class="fa-solid fa-sun" style="font-size:3rem; color:#facc15;"></i>
+                <div style="text-align:right;">
+                    <div class="metric" id="rainVal" style="font-size:1.8rem;">--</div>
+                    <div class="metric-sub" data-i18n="rain_sub">Current precipitation</div>
+                </div>
+            </div>
+        </div>
+
+        <!-- pH card -->
+        <div class="card">
+            <div class="card-head">
+                <div class="card-title">
+                    <div class="ico violet"><i class="fa-solid fa-flask"></i></div>
+                    <span data-i18n="ph_level">Soil pH</span>
+                </div>
+                <span class="badge violet" id="phBadge">--</span>
+            </div>
+            <div class="row between">
+                <div class="metric" id="phVal">--</div>
+                <div style="text-align:right; font-size:0.8rem;" class="muted"><span data-i18n="ph_optimal">Optimal range: 6.0 – 7.5</span></div>
+            </div>
+            <div class="ph-scale">
+                <div class="ph-marker" id="phMark" style="left:50%"></div>
+            </div>
+            <div class="ph-legend">
+                <span>0</span><span>4</span><span>7</span><span>10</span><span>14</span>
+            </div>
+        </div>
+
+        <!-- Climate -->
+        <div class="card">
+            <div class="card-head">
+                <div class="card-title">
+                    <div class="ico amber"><i class="fa-solid fa-cloud-sun"></i></div>
+                    <span data-i18n="climate">Climate</span>
+                </div>
+                <span class="badge" id="climateBadge"><i class="fa-solid fa-leaf"></i> <span data-i18n="normal">Normal</span></span>
+            </div>
+            <div class="climate-split">
+                <div class="climate-box warm">
+                    <i class="fa-solid fa-temperature-three-quarters" style="color:#c2410c; font-size:1.2rem;"></i>
+                    <div class="metric" id="tempVal2">--°C</div>
+                    <div class="muted small" id="tempLbl">--</div>
+                </div>
+                <div class="climate-box cool">
+                    <i class="fa-solid fa-droplet" style="color:#0e7490; font-size:1.2rem;"></i>
+                    <div class="metric" id="humVal2">--%</div>
+                    <div class="muted small" id="humLbl">--</div>
+                </div>
+            </div>
+            <div class="metric-sub"><i class="fa-solid fa-leaf"></i> <span data-i18n="ideal_climate">Ideal: 25–30°C · 40–70% RH</span></div>
+        </div>
+
+        <!-- Light / Day-Night -->
+        <div class="card">
+            <div class="card-head">
+                <div class="card-title">
+                    <div class="ico amber"><i class="fa-solid fa-sun"></i></div>
+                    <span data-i18n="light">Light</span>
+                </div>
+                <span class="badge amber" id="lightBadge">--</span>
+            </div>
+            <div style="display:flex; align-items:center; gap:18px;">
+                <i id="lightIcon" class="fa-solid fa-sun" style="font-size:3rem; color:#facc15;"></i>
+                <div>
+                    <div class="metric" id="lightVal" style="font-size:1.8rem;">--</div>
+                    <div class="muted small">LDR ambient reading</div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Farm Health summary -->
+        <div class="card" style="grid-column: span 2;">
+            <div class="card-head">
+                <div class="card-title">
+                    <div class="ico green"><i class="fa-solid fa-heart-pulse"></i></div>
+                    <span data-i18n="health">Farm Health</span>
+                </div>
+                <span class="badge green" id="overallBadge"><i class="fa-solid fa-check"></i> <span data-i18n="healthy">Healthy</span></span>
+            </div>
+            <div id="healthList" class="col">
+                <!-- populated by JS -->
+            </div>
+        </div>
+    </div>
+
+    <div style="margin-top:20px; text-align:center; color:var(--text-muted); font-size:0.82rem;">
+        <i class="fa-solid fa-satellite-dish"></i> Stream from ESP8266 · Firebase RTDB ·
+        <span data-i18n="last_update">Last update</span>: <span id="updAt2">--:--</span>
+    </div>
+</div>
+
+<script src="translations.js"></script>
+<script src="shared.js"></script>
+<script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-app.js";
+    import { getDatabase, ref, onValue, set } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-database.js";
+    import { getAuth, signInAnonymously } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-auth.js";
+
+    // Mount sidebar + topbar
+    if (!window.mountShell("dashboard", "dash_title", "dash_sub")) { /* redirected */ }
+    document.getElementById("dsSlot").innerHTML = window.dataSourceBadge("live");
+    window.Lang.apply();
+
+    const app = initializeApp(window.FIREBASE_CONFIG);
+    const db = getDatabase(app);
+    const auth = getAuth(app);
+
+    const farmRef = ref(db, "/SmartFarm");
+
+    let currentMode = "auto";
+    let currentMotor = "OFF";
+
+    // Elements
+    const el = (id) => document.getElementById(id);
+
+    function renderHealth(d) {
+        const items = [];
+        const push = (ok, icon, textEn, textTe) => items.push({ ok, icon, textEn, textTe });
+
+        const soil = Number(d.soil_percent) || 0;
+        push(soil >= 30, "fa-seedling",
+            soil < 30 ? `Soil is dry (${soil}%). Irrigation recommended.` : `Soil moisture healthy (${soil}%).`,
+            soil < 30 ? `నేల పొడిగా ఉంది (${soil}%). నీరు పెట్టాలి.` : `నేల తేమ బాగుంది (${soil}%).`);
+
+        push(d.rain !== "Heavy Rain", "fa-cloud-rain",
+            d.rain === "Heavy Rain" ? "Heavy rain — motor disabled." : `Rain: ${d.rain || "--"}.`,
+            d.rain === "Heavy Rain" ? "భారీ వర్షం — మోటారు ఆగింది." : `వర్షం: ${d.rain || "--"}`);
+
+        const ph = Number(d.ph_value) || 0;
+        push(ph >= 5.5 && ph <= 7.5, "fa-flask",
+            ph < 5.5 ? `pH acidic (${ph.toFixed(2)}). Apply lime.` :
+            ph > 7.5 ? `pH alkaline (${ph.toFixed(2)}). Use gypsum.` :
+            `Soil pH optimal (${ph.toFixed(2)}).`,
+            ph < 5.5 ? `pH ఆమ్లంగా (${ph.toFixed(2)}).` :
+            ph > 7.5 ? `pH క్షారంగా (${ph.toFixed(2)}).` :
+            `pH బాగుంది (${ph.toFixed(2)}).`);
+
+        const t = Number(d.temperature) || 0;
+        push(t >= 20 && t <= 35, "fa-temperature-half",
+            t > 35 ? `High temperature (${t}°C). Shade crops.` :
+            t < 20 ? `Cold (${t}°C). Protect seedlings.` :
+            `Temperature ideal (${t}°C).`,
+            t > 35 ? `అధిక వేడి (${t}°C).` :
+            t < 20 ? `చల్లగా (${t}°C).` :
+            `ఉష్ణోగ్రత బాగుంది (${t}°C).`);
+
+        const h = Number(d.humidity) || 0;
+        push(h >= 40 && h <= 70, "fa-droplet",
+            h > 80 ? `Very humid (${h}%). Watch for fungal disease.` :
+            h < 30 ? `Low humidity (${h}%).` :
+            `Humidity normal (${h}%).`,
+            h > 80 ? `చాలా తేమ (${h}%). తెగుళ్లు పెరగవచ్చు.` :
+            h < 30 ? `తేమ తక్కువ (${h}%).` :
+            `తేమ సాధారణం (${h}%).`);
+
+        const wrap = el("healthList");
+        wrap.innerHTML = items.map(it => `
+            <div class="row" style="padding:10px 12px; background:${it.ok ? '#f0fdf4' : '#fef2f2'}; border-radius:12px;">
+                <i class="fa-solid ${it.icon}" style="color:${it.ok ? '#16a34a' : '#dc2626'}; width:22px;"></i>
+                <span style="flex:1;">${Lang.current === 'te' ? it.textTe : it.textEn}</span>
+                <i class="fa-solid ${it.ok ? 'fa-check-circle' : 'fa-triangle-exclamation'}"
+                    style="color:${it.ok ? '#16a34a' : '#dc2626'};"></i>
+            </div>
+        `).join("");
+
+        const allOk = items.every(i => i.ok);
+        const ob = el("overallBadge");
+        if (allOk) { ob.className = "badge green"; ob.innerHTML = `<i class="fa-solid fa-check"></i> <span data-i18n="healthy">Healthy</span>`; }
+        else {
+            const warns = items.filter(i => !i.ok).length;
+            ob.className = warns > 2 ? "badge red" : "badge amber";
+            ob.innerHTML = `<i class="fa-solid fa-triangle-exclamation"></i> ${warns} ${warns > 1 ? 'warnings' : 'warning'}`;
+        }
+        el("statAlerts").textContent = items.filter(i => !i.ok).length;
+    }
+
+    function update(d) {
+        if (!d) return;
+        window.setLiveChip("live");
+
+        // Soil
+        const s = Number(d.soil_percent) || 0;
+        el("statSoil").textContent = s + "%";
+        el("soilBig").textContent = s + "%";
+        el("soilBar").style.width = s + "%";
+        el("soilLbl").textContent = d.soil_status || (s < 30 ? "Dry" : s < 70 ? "Moist" : "Wet");
+
+        // Rain
+        el("statRain").textContent = d.rain || "--";
+        el("rainVal").textContent = d.rain || "--";
+        const rb = el("rainBadge"); rb.textContent = d.rain || "--";
+        rb.className = "badge " + (d.rain === "Heavy Rain" ? "blue" : d.rain === "Light Rain" ? "blue" : "amber");
+        const ri = el("rainIcon");
+        if (d.rain === "Heavy Rain") { ri.className = "fa-solid fa-cloud-showers-heavy"; ri.style.color = "#2563eb"; }
+        else if (d.rain === "Light Rain") { ri.className = "fa-solid fa-cloud-rain"; ri.style.color = "#60a5fa"; }
+        else { ri.className = "fa-solid fa-sun"; ri.style.color = "#facc15"; }
+
+        // pH
+        const ph = Number(d.ph_value) || 0;
+        el("phVal").textContent = ph.toFixed(2);
+        el("phMark").style.left = window.clamp(ph / 14 * 100, 0, 100) + "%";
+        const phb = el("phBadge");
+        phb.textContent = d.ph_status || (ph < 5.5 ? "Acidic" : ph > 7.5 ? "Alkaline" : "Neutral");
+        phb.className = "badge " + (ph < 5.5 ? "red" : ph > 7.5 ? "blue" : "green");
+
+        // Climate
+        const t = Number(d.temperature) || 0;
+        const h = Number(d.humidity) || 0;
+        el("tempVal2").textContent = t.toFixed(1) + "°C";
+        el("humVal2").textContent = h.toFixed(1) + "%";
+        el("statTemp").textContent = t.toFixed(1) + "°";
+        el("tempLbl").textContent = d.temperature_status || (t > 35 ? "Hot" : t > 25 ? "Normal" : "Cold");
+        el("humLbl").textContent = d.humidity_status || (h > 70 ? "High" : h > 40 ? "Normal" : "Low");
+
+        // Light
+        el("lightVal").textContent = d.day_night || "--";
+        const li = el("lightIcon");
+        if (d.day_night === "Night") { li.className = "fa-solid fa-moon"; li.style.color = "#94a3b8"; }
+        else { li.className = "fa-solid fa-sun"; li.style.color = "#facc15"; }
+        const lb = el("lightBadge");
+        lb.textContent = d.day_night || "--";
+        lb.className = "badge " + (d.day_night === "Night" ? "violet" : "amber");
+
+        // Motor + Mode
+        currentMode = d.mode || "auto";
+        currentMotor = d.motor || "OFF";
+        const mp = el("modePill");
+        if (currentMode === "auto") { mp.innerHTML = `<i class="fa-solid fa-robot"></i> <span data-i18n="auto_mode">AUTO MODE</span>`; }
+        else { mp.innerHTML = `<i class="fa-solid fa-user-gear"></i> <span data-i18n="manual_mode">MANUAL MODE</span>`; }
+        const motp = el("motorPill");
+        if (currentMotor === "ON") { motp.innerHTML = `<i class="fa-solid fa-play"></i> <span data-i18n="running">RUNNING</span>`; motp.style.background = "rgba(34,197,94,0.25)"; motp.style.color = "#bbf7d0"; }
+        else { motp.innerHTML = `<i class="fa-solid fa-stop"></i> <span data-i18n="stopped">STOPPED</span>`; motp.style.background = "rgba(239,68,68,0.2)"; motp.style.color = "#fecaca"; }
+
+        el("autoBtn").classList.toggle("active", currentMode === "auto");
+        el("manualBtn").classList.toggle("active", currentMode === "manual");
+        const mb = el("motorBtn");
+        if (currentMode === "manual") {
+            mb.disabled = false;
+            if (currentMotor === "ON") {
+                mb.className = "btn danger";
+                mb.innerHTML = `<i class="fa-solid fa-power-off"></i> <span data-i18n="turn_off">TURN MOTOR OFF</span>`;
+            } else {
+                mb.className = "btn success";
+                mb.innerHTML = `<i class="fa-solid fa-play"></i> <span data-i18n="turn_on">TURN MOTOR ON</span>`;
+            }
+        } else {
+            mb.disabled = true;
+            mb.className = "btn";
+            mb.innerHTML = `<i class="fa-solid fa-lock"></i> <span data-i18n="motor_locked">Switch to MANUAL to control</span>`;
+        }
+
+        const now = window.fmtTime();
+        el("updAt").textContent = now;
+        el("updAt2").textContent = now;
+
+        // Re-translate any newly inserted spans
+        window.Lang.apply();
+        renderHealth(d);
+    }
+
+    // Mode control
+    el("autoBtn").addEventListener("click", async () => {
+        try { await set(ref(db, "/SmartFarm/mode"), "auto"); toast("Switched to AUTO mode"); }
+        catch (e) { toast("Failed to switch mode", "err"); }
+    });
+    el("manualBtn").addEventListener("click", async () => {
+        try { await set(ref(db, "/SmartFarm/mode"), "manual"); toast("Switched to MANUAL mode"); }
+        catch (e) { toast("Failed to switch mode", "err"); }
+    });
+    el("motorBtn").addEventListener("click", async () => {
+        if (currentMode !== "manual") return;
+        const next = currentMotor === "ON" ? 0 : 1;
+        try {
+            await set(ref(db, "/SmartFarm/manual_motor"), next);
+            toast(next ? "Motor ON command sent" : "Motor OFF command sent");
+        } catch (e) { toast("Motor control failed", "err"); }
+    });
+
+    // Subscribe
+    async function start() {
+        try { await signInAnonymously(auth); } catch (e) { console.warn(e); }
+        onValue(farmRef, (snap) => {
+            const d = snap.val();
+            if (d) update(d);
+            else window.setLiveChip("offline");
+        }, (err) => { console.error(err); window.setLiveChip("offline"); });
+    }
+    start();
+
+    // Demo fallback: if no real data for 6 seconds, show sample data
+    setTimeout(() => {
+        if (!document.getElementById("soilBig").textContent || document.getElementById("soilBig").textContent === "--%") {
+            update({
+                soil_percent: 58, soil_status: "Moist",
+                rain: "No Rain", ph_value: 6.8, ph_status: "Neutral",
+                temperature: 28.4, humidity: 62.1,
+                temperature_status: "Normal", humidity_status: "Normal",
+                day_night: "Day", motor: "OFF", mode: "auto"
+            });
+            window.setLiveChip("offline");
+        }
+    }, 6000);
+</script>
+</body>
+</html>

@@ -1,0 +1,499 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>System Diagnostics · Smart Farm Land</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Noto+Sans+Telugu:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+<link rel="stylesheet" href="shared.css">
+<style>
+    .health-hero {
+        background: linear-gradient(135deg, #2a7a42, #3d9b5c);
+        color: #fff;
+        border-radius: 22px;
+        padding: 26px 28px;
+        margin-bottom: 22px;
+        display: grid;
+        grid-template-columns: 1fr auto;
+        gap: 24px;
+        align-items: center;
+    }
+    .health-hero.warn { background: linear-gradient(135deg, #78350f, #92400e); }
+    .health-hero.bad { background: linear-gradient(135deg, #7f1d1d, #991b1b); }
+    .health-hero h3 { font-size: 0.95rem; font-weight: 600; opacity: 0.9; }
+    .health-hero .big-num {
+        font-size: 3rem; font-weight: 800; letter-spacing: -1.5px;
+        line-height: 1;
+        margin: 6px 0 4px;
+    }
+    .health-hero .stats {
+        display: flex; gap: 26px;
+        margin-top: 14px;
+        flex-wrap: wrap;
+    }
+    .health-hero .stats div strong {
+        display: block; font-size: 1.3rem; font-weight: 700;
+    }
+    .health-hero .stats div span { font-size: 0.78rem; opacity: 0.85; }
+    .health-ring {
+        position: relative;
+        width: 120px; height: 120px;
+    }
+    .health-ring svg { transform: rotate(-90deg); }
+    .health-ring .val {
+        position: absolute; inset: 0;
+        display: grid; place-items: center;
+        font-size: 1.5rem; font-weight: 800;
+    }
+
+    .sensor-row {
+        display: grid;
+        grid-template-columns: auto 1fr auto auto;
+        align-items: center;
+        gap: 16px;
+        padding: 14px 16px;
+        background: #fff;
+        border: 1px solid var(--border-soft);
+        border-radius: 14px;
+    }
+    .sensor-row .sc-ic {
+        width: 44px; height: 44px;
+        border-radius: 11px;
+        display: grid; place-items: center;
+        font-size: 1.2rem;
+    }
+    .sc-ic.ok { background: #dcfce7; color: #166534; }
+    .sc-ic.warn { background: #fef3c7; color: #92400e; }
+    .sc-ic.bad { background: #fee2e2; color: #991b1b; }
+    .sensor-row .name { font-weight: 700; color: var(--text); font-size: 0.92rem; }
+    .sensor-row .meta { font-size: 0.78rem; color: var(--text-muted); margin-top: 2px; }
+    .sensor-row .val { font-weight: 700; color: var(--text); font-size: 0.9rem; }
+
+    .log-list {
+        display: flex; flex-direction: column; gap: 8px;
+        max-height: 380px;
+        overflow-y: auto;
+        padding-right: 4px;
+    }
+    .log {
+        padding: 10px 14px;
+        border-radius: 10px;
+        font-family: 'Inter', monospace;
+        font-size: 0.82rem;
+        background: #0f172a;
+        color: #e2e8f0;
+        border-left: 3px solid #475569;
+    }
+    .log.err { border-left-color: #ef4444; color: #fecaca; }
+    .log.warn { border-left-color: #f59e0b; color: #fde68a; }
+    .log.ok { border-left-color: #22c55e; color: #bbf7d0; }
+    .log .ts { color: #64748b; margin-right: 8px; }
+</style>
+</head>
+<body>
+
+<div class="app" id="shell">
+    <div id="dsSlot"></div>
+
+    <!-- HEALTH HERO -->
+    <div class="health-hero" id="healthHero">
+        <div>
+            <h3 data-i18n="sys_health">System health</h3>
+            <div class="big-num"><span id="healthScore">--</span>%</div>
+            <div style="opacity:0.9;" id="healthLine">Waiting for first reading from ESP8266…</div>
+            <div class="stats">
+                <div><strong id="uptimeVal">--</strong><span data-i18n="uptime">Uptime (session)</span></div>
+                <div><strong id="errVal">0</strong><span data-i18n="errors_24h">Errors detected</span></div>
+                <div><strong id="cycleVal">0</strong><span>Samples received</span></div>
+            </div>
+        </div>
+        <div class="health-ring">
+            <svg width="120" height="120">
+                <circle cx="60" cy="60" r="52" stroke="rgba(255,255,255,0.18)" stroke-width="10" fill="none"/>
+                <circle id="ringProgress" cx="60" cy="60" r="52" stroke="#fbbf24" stroke-width="10" fill="none"
+                        stroke-dasharray="326.7" stroke-dashoffset="326.7" stroke-linecap="round"/>
+            </svg>
+            <div class="val" id="ringVal">--%</div>
+        </div>
+    </div>
+
+    <div class="grid cols-3">
+        <!-- Firebase -->
+        <div class="card">
+            <div class="card-head">
+                <div class="card-title">
+                    <div class="ico amber"><i class="fa-solid fa-database"></i></div>
+                    <span data-i18n="firebase_link">Firebase link</span>
+                </div>
+                <span class="badge" id="fbBadge">--</span>
+            </div>
+            <div class="row between">
+                <div>
+                    <div style="font-size:1.4rem; font-weight:800;" id="fbLatency">-- ms</div>
+                    <div class="muted small">Push-to-arrival latency</div>
+                </div>
+                <div style="text-align:right;">
+                    <div style="font-weight:700;" id="fbPath">/SmartFarm</div>
+                    <div class="muted small">RTDB path</div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Data freshness -->
+        <div class="card">
+            <div class="card-head">
+                <div class="card-title">
+                    <div class="ico blue"><i class="fa-solid fa-clock"></i></div>
+                    <span>Data freshness</span>
+                </div>
+                <span class="badge" id="freshBadge">--</span>
+            </div>
+            <div class="row between">
+                <div>
+                    <div style="font-size:1.4rem; font-weight:800;"><span id="freshAge">--</span> s</div>
+                    <div class="muted small">Since last update</div>
+                </div>
+                <div style="text-align:right;">
+                    <div style="font-weight:700;" id="freshInterval">-- s</div>
+                    <div class="muted small">Avg interval</div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Controller -->
+        <div class="card">
+            <div class="card-head">
+                <div class="card-title">
+                    <div class="ico green"><i class="fa-solid fa-microchip"></i></div>
+                    Controller
+                </div>
+                <span class="badge" id="ctrlBadge">--</span>
+            </div>
+            <div class="row between">
+                <div>
+                    <div style="font-size:1.4rem; font-weight:800;">ESP8266</div>
+                    <div class="muted small">Firmware from farm.ino</div>
+                </div>
+                <div style="text-align:right;">
+                    <div style="font-weight:700;" id="ctrlMode">--</div>
+                    <div class="muted small">Current mode</div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Sensor status list -->
+    <div class="card" style="margin-top:22px;">
+        <div class="card-head">
+            <div class="card-title">
+                <div class="ico green"><i class="fa-solid fa-gauge-high"></i></div>
+                <span data-i18n="sensors">Sensor status</span>
+            </div>
+            <button class="btn sm" id="diagBtn"><i class="fa-solid fa-stethoscope"></i> <span data-i18n="run_diag">Run self-diagnostic</span></button>
+        </div>
+        <div class="col" id="sensorList"></div>
+        <div style="margin-top:12px; font-size:0.82rem;" class="muted">
+            <i class="fa-solid fa-circle-info"></i> Sensor health is inferred from live value ranges + data freshness — no additional hardware needed.
+        </div>
+    </div>
+
+    <!-- Error log -->
+    <div class="card" style="margin-top:22px;">
+        <div class="card-head">
+            <div class="card-title">
+                <div class="ico red"><i class="fa-solid fa-triangle-exclamation"></i></div>
+                <span data-i18n="error_log">Error log</span>
+            </div>
+            <div class="btn-group">
+                <button class="btn active" data-lf="all">All</button>
+                <button class="btn" data-lf="err">Errors</button>
+                <button class="btn" data-lf="warn">Warnings</button>
+            </div>
+        </div>
+        <div class="log-list" id="logList"></div>
+    </div>
+</div>
+
+<script src="translations.js"></script>
+<script src="shared.js"></script>
+<script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-app.js";
+    import { getDatabase, ref, onValue } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-database.js";
+    import { getAuth, signInAnonymously } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-auth.js";
+
+    window.mountShell("diag", "diag_title", "diag_sub");
+    document.getElementById("dsSlot").innerHTML = window.dataSourceBadge("live");
+    window.Lang.apply();
+
+    const app = initializeApp(window.FIREBASE_CONFIG);
+    const db = getDatabase(app);
+    const auth = getAuth(app);
+
+    // ===== STATE =====
+    const sessionStart = Date.now();
+    let sampleCount = 0;
+    let errCount = 0;
+    let lastUpdateTs = 0;
+    let lastUpdateBefore = 0;
+    let intervals = []; // rolling for avg
+    let latencies = [];
+    let lastData = null;
+    const LOGS = []; // real-time error log
+
+    function addLog(level, msg) {
+        LOGS.unshift({ ts: window.fmtTime(), lvl: level, msg });
+        if (LOGS.length > 100) LOGS.pop();
+        if (level === "err") errCount++;
+        renderLogs(document.querySelector("[data-lf].active")?.dataset.lf || "all");
+    }
+
+    function formatUptime(ms) {
+        const s = Math.floor(ms / 1000);
+        const h = Math.floor(s / 3600);
+        const m = Math.floor((s % 3600) / 60);
+        const sec = s % 60;
+        if (h > 0) return `${h}h ${m}m`;
+        if (m > 0) return `${m}m ${sec}s`;
+        return `${sec}s`;
+    }
+
+    // ===== Sensor evaluation from live data =====
+    function evalSensor(name, status, val, meta, lastAge) {
+        return { name, status, val, meta, lastAge };
+    }
+
+    function getSensorStatuses(d, lastAge) {
+        const ageStr = lastAge != null ? (lastAge < 15 ? `${lastAge}s ago` : `${lastAge}s ago (stale)`) : "never";
+        const stale = lastAge == null || lastAge > 30;
+
+        // DHT11: the .ino sets temp=0 and humidity=0 on NaN → detectable fault
+        const dhtFaulty = (Number(d?.temperature) === 0 && Number(d?.humidity) === 0);
+        const dhtStatus = stale ? "bad" : dhtFaulty ? "warn" : "ok";
+
+        // Soil: ADS1115 CH0. Extreme clamp values (0 or 100) for too long could signal wiring; here we report the reading state.
+        const soil = Number(d?.soil_percent) || 0;
+        const soilStatus = stale ? "bad" : "ok";
+
+        // pH: ADS1115 CH1. clamped 0..14 by .ino; out-of-range suggests sensor issue.
+        const ph = Number(d?.ph_value) || 0;
+        const phStatus = stale ? "bad" : (ph <= 0 || ph >= 14) ? "warn" : "ok";
+
+        // Rain: ADS1115 CH2
+        const rainStatus = stale ? "bad" : "ok";
+
+        // LDR: digital, day/night
+        const ldrStatus = stale ? "bad" : (d?.day_night ? "ok" : "warn");
+
+        // Relay D1: reflects motor state
+        const relayStatus = stale ? "bad" : "ok";
+
+        return [
+            evalSensor("DHT11 (Temperature / Humidity)", dhtStatus,
+                d ? `${(+d.temperature || 0).toFixed(1)}°C / ${(+d.humidity || 0).toFixed(1)}%` : "--",
+                "D4 · last " + ageStr + (dhtFaulty ? " · NaN fallback" : ""), lastAge),
+            evalSensor("Soil Moisture (ADS1115 A0)", soilStatus,
+                d ? `${soil}% (${d.soil_status || "--"})` : "--",
+                "I²C CH0 · last " + ageStr, lastAge),
+            evalSensor("pH Probe (ADS1115 A1)", phStatus,
+                d ? `${ph.toFixed(2)} (${d.ph_status || "--"})` : "--",
+                "I²C CH1 · last " + ageStr, lastAge),
+            evalSensor("Rain Sensor (ADS1115 A2)", rainStatus,
+                d?.rain || "--",
+                "I²C CH2 · last " + ageStr, lastAge),
+            evalSensor("LDR (Light sensor)", ldrStatus,
+                d?.day_night || "--",
+                "D2 · last " + ageStr, lastAge),
+            evalSensor("Relay (Motor control)", relayStatus,
+                d?.motor || "--",
+                "D1 · last " + ageStr, lastAge),
+        ];
+    }
+
+    function renderSensors(d, lastAge) {
+        const host = document.getElementById("sensorList");
+        const rows = getSensorStatuses(d, lastAge);
+        host.innerHTML = rows.map(r => {
+            const healthPct = r.status === "ok" ? 95 + Math.floor(Math.random() * 5) : r.status === "warn" ? 60 : 10;
+            const barColor = r.status === "ok" ? "#22c55e" : r.status === "warn" ? "#f59e0b" : "#dc2626";
+            return `
+            <div class="sensor-row">
+                <div class="sc-ic ${r.status}">
+                    <i class="fa-solid ${r.status === 'bad' ? 'fa-xmark' : r.status === 'warn' ? 'fa-triangle-exclamation' : 'fa-check'}"></i>
+                </div>
+                <div>
+                    <div class="name">${r.name}</div>
+                    <div class="meta">${r.meta}</div>
+                </div>
+                <div class="val">${r.val}</div>
+                <div style="min-width:100px;">
+                    <div class="progress" style="width:100px;"><div class="progress-bar" style="width:${healthPct}%; background:${barColor};"></div></div>
+                    <div class="small muted" style="text-align:right; margin-top:3px;">${healthPct}%</div>
+                </div>
+            </div>`;
+        }).join("");
+    }
+
+    function computeHealth(d, lastAge) {
+        if (!d || lastAge == null) return 0;
+        const rows = getSensorStatuses(d, lastAge);
+        const scores = rows.map(r => r.status === "ok" ? 100 : r.status === "warn" ? 60 : 20);
+        return Math.round(scores.reduce((a, b) => a + b, 0) / scores.length);
+    }
+
+    function renderTopHealth(d, lastAge) {
+        const score = computeHealth(d, lastAge);
+        document.getElementById("healthScore").textContent = score || "--";
+        document.getElementById("ringVal").textContent = (score || "--") + "%";
+        const hero = document.getElementById("healthHero");
+        hero.className = "health-hero " + (score < 60 ? "bad" : score < 85 ? "warn" : "");
+        const line = document.getElementById("healthLine");
+        if (!d) line.textContent = "Waiting for first reading from ESP8266…";
+        else if (score >= 90) line.textContent = "All critical systems are running normally.";
+        else if (score >= 70) line.textContent = "Minor issues — see sensor list below.";
+        else line.textContent = "Attention required — one or more sensors are offline/faulty.";
+
+        const circ = 326.7;
+        document.getElementById("ringProgress").setAttribute("stroke-dashoffset", circ * (1 - (score || 0) / 100));
+    }
+
+    function renderFirebaseCard(lastAge) {
+        const ok = lastAge != null && lastAge < 30;
+        const badge = document.getElementById("fbBadge");
+        badge.textContent = ok ? "Connected" : "Disconnected";
+        badge.className = "badge " + (ok ? "green" : "red");
+        // Avg latency = avg of the first-arrival-after-push measured at client (proxy: interval between updates)
+        const avgInterval = intervals.length ? Math.round(intervals.reduce((a, b) => a + b, 0) / intervals.length) : 0;
+        document.getElementById("fbLatency").textContent = (avgInterval > 0 ? avgInterval : "--") + " ms";
+
+        const fresh = document.getElementById("freshBadge");
+        fresh.textContent = lastAge == null ? "--" : lastAge < 15 ? "Healthy" : lastAge < 30 ? "Delayed" : "Stale";
+        fresh.className = "badge " + (lastAge == null ? "" : lastAge < 15 ? "green" : lastAge < 30 ? "amber" : "red");
+        document.getElementById("freshAge").textContent = lastAge != null ? lastAge : "--";
+        document.getElementById("freshInterval").textContent = avgInterval > 0 ? (avgInterval / 1000).toFixed(1) : "--";
+
+        const ctrl = document.getElementById("ctrlBadge");
+        ctrl.textContent = ok ? "Online" : "Offline";
+        ctrl.className = "badge " + (ok ? "green" : "red");
+        document.getElementById("ctrlMode").textContent = lastData?.mode || "--";
+    }
+
+    function renderLogs(f = "all") {
+        const host = document.getElementById("logList");
+        const items = LOGS.filter(l => f === "all" || (f === "err" && l.lvl === "err") || (f === "warn" && l.lvl === "warn"));
+        if (!items.length) { host.innerHTML = `<div class="muted small center" style="padding:20px;">${Lang.t('no_errors')}</div>`; return; }
+        host.innerHTML = items.map(l => `
+            <div class="log ${l.lvl}">
+                <span class="ts">[${l.ts}]</span>
+                <strong style="text-transform:uppercase; font-size:0.7rem; margin-right:6px;">${l.lvl}</strong>
+                ${l.msg}
+            </div>
+        `).join("");
+    }
+    renderLogs();
+    document.querySelectorAll("[data-lf]").forEach(b => b.addEventListener("click", () => {
+        document.querySelectorAll("[data-lf]").forEach(x => x.classList.remove("active"));
+        b.classList.add("active");
+        renderLogs(b.dataset.lf);
+    }));
+
+    // Self-diag: evaluate current state and log findings
+    document.getElementById("diagBtn").addEventListener("click", () => {
+        const btn = document.getElementById("diagBtn");
+        const orig = btn.innerHTML;
+        btn.disabled = true;
+        btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Running...';
+        const lastAge = lastUpdateTs ? Math.round((Date.now() - lastUpdateTs) / 1000) : null;
+        const rows = getSensorStatuses(lastData, lastAge);
+        const tests = [
+            { name: "Firebase stream", pass: lastAge != null && lastAge < 30 },
+            { name: "Sample received", pass: sampleCount > 0 },
+            { name: "Mode readable", pass: !!lastData?.mode },
+            ...rows.map(r => ({ name: r.name.split("(")[0].trim(), pass: r.status === "ok" }))
+        ];
+        let i = 0;
+        const iv = setInterval(() => {
+            const t = tests[i];
+            addLog(t.pass ? "ok" : "err", `[Self-diag] ${t.name} — ${t.pass ? "PASS" : "FAIL"}`);
+            i++;
+            if (i >= tests.length) {
+                clearInterval(iv);
+                btn.disabled = false;
+                btn.innerHTML = orig;
+                const allPass = tests.every(t => t.pass);
+                toast(allPass ? "Self-diagnostic complete — all checks passed" : "Diagnostic found issues — check log", allPass ? "ok" : "warn");
+            }
+        }, 400);
+    });
+
+    // Uptime tick
+    setInterval(() => {
+        document.getElementById("uptimeVal").textContent = formatUptime(Date.now() - sessionStart);
+        // freshness age tick
+        if (lastUpdateTs) {
+            const age = Math.round((Date.now() - lastUpdateTs) / 1000);
+            renderFirebaseCard(age);
+            // Watchdog: 30s no update = log an error once
+            if (age > 30 && !window.__offlineLogged) {
+                window.__offlineLogged = true;
+                addLog("err", "Firebase stream paused — no update for >30s");
+            } else if (age <= 30 && window.__offlineLogged) {
+                window.__offlineLogged = false;
+                addLog("ok", "Firebase stream resumed");
+            }
+            renderSensors(lastData, age);
+            renderTopHealth(lastData, age);
+        }
+    }, 1000);
+
+    // ===== Subscribe =====
+    async function start() {
+        try { await signInAnonymously(auth); } catch (e) { }
+        onValue(ref(db, "/SmartFarm"), (snap) => {
+            const d = snap.val();
+            if (!d) { window.setLiveChip("offline"); return; }
+            window.setLiveChip("live");
+            const now = Date.now();
+            if (lastUpdateTs) intervals.push(now - lastUpdateTs);
+            if (intervals.length > 20) intervals.shift();
+            lastUpdateBefore = lastUpdateTs;
+            lastUpdateTs = now;
+            sampleCount++;
+            lastData = d;
+            document.getElementById("cycleVal").textContent = sampleCount;
+            document.getElementById("errVal").textContent = errCount;
+
+            // Light log entry on first arrival
+            if (sampleCount === 1) addLog("ok", "Firebase live stream established");
+
+            // Detect DHT11 NaN fallback
+            if (Number(d.temperature) === 0 && Number(d.humidity) === 0) {
+                if (!window.__dhtLogged) {
+                    window.__dhtLogged = true;
+                    addLog("warn", "DHT11 returned 0.0/0.0 — the .ino NaN fallback. Check sensor wiring.");
+                }
+            } else { window.__dhtLogged = false; }
+
+            // Detect pH at extremes (probable sensor issue)
+            const ph = Number(d.ph_value) || 0;
+            if ((ph <= 0 || ph >= 14)) {
+                if (!window.__phLogged) { window.__phLogged = true; addLog("warn", `pH at rail (${ph.toFixed(2)}) — sensor may be disconnected or needs calibration.`); }
+            } else { window.__phLogged = false; }
+
+            renderSensors(d, 0);
+            renderTopHealth(d, 0);
+            renderFirebaseCard(0);
+        }, () => {
+            window.setLiveChip("offline");
+            addLog("err", "Firebase subscription error");
+        });
+    }
+    start();
+
+    // Initial paint
+    renderTopHealth(null, null);
+    renderSensors(null, null);
+    renderFirebaseCard(null);
+</script>
+</body>
+</html>
